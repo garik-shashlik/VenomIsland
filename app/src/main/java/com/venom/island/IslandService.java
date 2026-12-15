@@ -122,7 +122,7 @@ public class IslandService extends Service{
    final Paint p=new Paint(3);
    float morph=0f, velocity=0f, downY;
    long lastFrame=System.nanoTime();
-   Island(Context context){super(context);setBackgroundColor(Color.TRANSPARENT);setLayerType(View.LAYER_TYPE_HARDWARE,null);}
+   Island(Context context){super(context);setBackgroundColor(Color.TRANSPARENT);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
    void color(int c){p.reset();p.setAntiAlias(true);p.setColor(c);p.setStyle(Paint.Style.FILL);}
    void text(Canvas c,String s,float x,float y,float size,int ink){
       color(ink);p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));p.setTextSize(size);c.drawText(s,x,y,p);
@@ -142,15 +142,15 @@ public class IslandService extends Service{
          float side=i<2?-1f:1f;
          boolean upper=(i%2==0);
          float phase=i*1.63f;
-         float slither=(float)Math.sin(sec*(upper?2.1f:1.75f)+phase);
-         float slow=(float)Math.sin(sec*.82f+phase*.78f);
+         float slither=(float)Math.sin(sec*(upper?2.45f:1.95f)+phase);
+         float slow=(float)Math.sin(sec*.9f+phase*.78f);
          float rootX=cx+side*(upper?29f:39f);
          float rootY=midY+(upper?-2f:8f);
-         float reach=(upper?34f:43f)*(.94f+.06f*slow);
-         float tipX=rootX+side*(reach+5.5f*slither);
-         float tipY=rootY+(upper?13f:28f)+8.0f*(float)Math.sin(sec*1.85f+phase);
-         float bendX=rootX+side*(upper?13f:18f)+side*3f*(float)Math.sin(sec*1.4f+phase);
-         float bendY=rootY+(upper?-4f:11f)+6f*slither;
+         float reach=(upper?34f:41f)*(.94f+.06f*slow);
+         float tipX=rootX+side*(reach-8f+8f*slither);
+         float tipY=rootY+(upper?12f:23f)+18f*(float)Math.sin(sec*1.85f+phase);
+         float bendX=rootX+side*(upper?13f:18f)+side*9f*(float)Math.sin(sec*1.4f+phase);
+         float bendY=rootY+(upper?-4f:9f)+13f*(float)Math.sin(sec*2.15f+phase+1.0f);
          float thick=upper?5.7f:7.8f;
          // An asymmetric fleshy teardrop, not a constant-width stroke.
          Path flesh=new Path();
@@ -327,8 +327,8 @@ public class IslandService extends Service{
         canvas.restore();
       }
       canvas.restore();
-      // The organic idle animation must not fall back to a choppy 10fps.
-      postInvalidateDelayed(Math.abs(morph-target)>.002f||expanded||playing?16:33);
+      // Continuously redraw idle kagune on display vsync: their geometry changes every frame.
+      postInvalidateOnAnimation();
    }
    @Override public boolean onTouchEvent(MotionEvent e){
       if(e.getAction()==MotionEvent.ACTION_DOWN){downY=e.getY();return true;}
