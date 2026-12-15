@@ -2,9 +2,9 @@ package com.venom.island;
 import android.app.*;import android.app.usage.*;import android.content.*;import android.content.pm.ApplicationInfo;import android.graphics.*;import android.graphics.drawable.*;import android.media.MediaMetadata;import android.media.session.*;import android.os.*;import android.provider.Settings;import android.view.*;import java.util.*;
 public class IslandService extends Service{
  static IslandService current; static void ping(){if(current!=null)current.ui.post(current::refresh);}
- static boolean showMessage(String s){IslandService v=current;if(v==null||v.hidden||v.island==null||v.island.getVisibility()!=View.VISIBLE)return false;v.ui.post(()->{v.msg=s;v.msgUntil=System.currentTimeMillis()+4500;v.openFor(4400);});return true;}
+ static boolean showMessage(String app,String sender,String body){IslandService v=current;if(v==null||v.hidden||v.island==null||v.island.getVisibility()!=View.VISIBLE)return false;v.ui.post(()->{v.msgApp=app;v.msgSender=sender;v.msgBody=body;v.msgUntil=System.currentTimeMillis()+5500;v.openFor(5400);});return true;}
  final Handler ui=new Handler(Looper.getMainLooper()); WindowManager wm; WindowManager.LayoutParams lp; Island island; BroadcastReceiver battery; MediaController player;
- boolean expanded=false,charging=false,playing=false,wasPlaying=false,hidden=false;int level=0;String song="SYMBIOTE CORE",artist="TOUCH TO AWAKEN",msg="";long msgUntil=0,chargeUntil=0;
+ boolean expanded=false,charging=false,playing=false,wasPlaying=false,hidden=false;int level=0;String song="SYMBIOTE CORE",artist="TOUCH TO AWAKEN",msgApp="",msgSender="",msgBody="";long msgUntil=0,chargeUntil=0;
  int dp(float n){return (int)(getResources().getDisplayMetrics().density*n+.5f);}
  final Runnable collapse=()->setExpanded(false);
  final Runnable tick=new Runnable(){public void run(){refresh();ui.postDelayed(this,850);}};
@@ -41,6 +41,7 @@ public class IslandService extends Service{
       color(ink);p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));p.setTextSize(size);c.drawText(s,x,y,p);
    }
    float mix(float a,float b,float t){return a+(b-a)*t;}
+   String shorten(String s,int max){if(s==null)return "";return s.length()>max?s.substring(0,max-1)+"…":s;}
    @Override protected void onDraw(Canvas canvas){
       super.onDraw(canvas);
       float sc=getResources().getDisplayMetrics().density;
@@ -97,19 +98,32 @@ public class IslandService extends Service{
       if(t>.68f){
         float fade=Math.min(1,(t-.68f)/.32f);
         canvas.saveLayerAlpha(left,top,left+iw,top+ih,(int)(255*fade));
-        String mode=playing?"NOW PLAYING":now<msgUntil?"NEW MESSAGE":now<chargeUntil?"CHARGING":"SYMBIOTE CORE";
-        text(canvas,mode,left+18,top+25,11,0xfffa4248);
-        String headline=playing?song:now<msgUntil?msg:charging?"БАТАРЕЯ "+level+"%":"AWAKE";
-        if(headline.length()>27)headline=headline.substring(0,27)+"…";
-        text(canvas,headline,left+18,top+54,15,0xffffffff);
-        String sub=playing?artist:charging?"ENERGY FLOW":"VENOM ISLAND · 01";
-        if(sub.length()>32)sub=sub.substring(0,32)+"…";
-        text(canvas,sub,left+18,top+74,11,0xff9999a2);
-        if(playing){
+        boolean fresh=now<msgUntil;
+        String mode=fresh?msgApp+" · только что":playing?"NOW PLAYING":now<chargeUntil?"CHARGING":"SYMBIOTE CORE";
+        text(canvas,shorten(mode,34),left+18,top+24,11,0xfffa4248);
+        if(fresh){
+           text(canvas,shorten(msgSender,30),left+18,top+52,15,0xffffffff);
+           // Render the actual message, splitting into readable two lines if long.
+           String body=msgBody.replace('\\n',' ').replace('\\r',' ');
+           int split=Math.min(body.length(),33);
+           if(body.length()>33){
+               int sp=body.lastIndexOf(' ',33);
+               if(sp>15)split=sp;
+           }
+           text(canvas,shorten(body.substring(0,split),33),left+18,top+74,12,0xffdedee5);
+           if(split<body.length())text(canvas,shorten(body.substring(split).trim(),37),left+18,top+91,12,0xffbebec8);
+           text(canvas,"НОВОЕ СООБЩЕНИЕ",left+18,top+120,10,0xfffa4248);
+        } else {
+           String headline=playing?song:charging?"БАТАРЕЯ "+level+"%":"AWAKE";
+           text(canvas,shorten(headline,29),left+18,top+54,15,0xffffffff);
+           String sub=playing?artist:charging?"ENERGY FLOW":"VENOM ISLAND · 01";
+           text(canvas,shorten(sub,34),left+18,top+74,11,0xff9999a2);
+        }
+        if(!fresh&&playing){
            text(canvas,"◀◀",left+46,top+112,15,-1);
            text(canvas,"Ⅱ",center-6,top+112,22,-1);
            text(canvas,"▶▶",left+iw-77,top+112,15,-1);
-        }else{
+        }else if(!fresh){
            color(0xff34343b);canvas.drawRoundRect(left+20,top+105,left+iw-20,top+108,3,3,p);
            color(0xfffa4147);canvas.drawRoundRect(left+20,top+105,left+20+(iw-40)*(charging?level/100f:.5f),top+108,3,3,p);
         }
