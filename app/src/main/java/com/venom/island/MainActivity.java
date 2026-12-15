@@ -146,6 +146,14 @@ public class MainActivity extends Activity {
             startForegroundService(new Intent(this,IslandService.class));
             Toast.makeText(this,"GhoulIsland пробуждён",Toast.LENGTH_SHORT).show();
         });
+        button("▶ ПРОВЕРИТЬ АНИМАЦИЮ",()->{
+            IslandService running=IslandService.current;
+            if(running==null){
+                Toast.makeText(this,"Сначала запусти остров",Toast.LENGTH_SHORT).show();
+            }else{
+                running.openFor(2600);
+            }
+        });
         button("Остановить остров",()->stopService(new Intent(this,IslandService.class)));
 
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);
