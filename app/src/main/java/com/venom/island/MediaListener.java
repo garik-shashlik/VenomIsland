@@ -29,10 +29,24 @@ public class MediaListener extends NotificationListenerService {
         CharSequence title = n.extras.getCharSequence(Notification.EXTRA_TITLE);
         if (title == null || title.length() == 0) return;
         if (IslandService.current == null || IslandService.current.hidden) return;
-        final String headline = title.toString();
+        String app = "Сообщение";
+        try {
+            CharSequence label = getPackageManager().getApplicationLabel(
+                getPackageManager().getApplicationInfo(sbn.getPackageName(), 0));
+            if (label != null) app = label.toString();
+        } catch (Exception ignoredException) { }
+        CharSequence body = n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
+        if (body == null || body.length() == 0) body = n.extras.getCharSequence(Notification.EXTRA_TEXT);
+        if (body == null || body.length() == 0) {
+            CharSequence[] lines = n.extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+            if (lines != null && lines.length > 0) body = lines[lines.length-1];
+        }
+        final String sender = title.toString();
+        final String text = body == null || body.length() == 0 ? "Новое сообщение" : body.toString();
+        final String appName = app;
         final String key = sbn.getKey();
         // Dismiss only if our overlay is running and actually accepted the event.
-        boolean shown = IslandService.showMessage(headline);
+        boolean shown = IslandService.showMessage(appName, sender, text);
         if (shown) {
             try { cancelNotification(key); } catch (SecurityException ignoredException) { }
         }
