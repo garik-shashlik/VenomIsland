@@ -104,7 +104,7 @@ public class IslandService extends Service{
         if(fresh){
            text(canvas,shorten(msgSender,30),left+18,top+52,15,0xffffffff);
            // Render the actual message, splitting into readable two lines if long.
-           String body=msgBody.replace('\\n',' ').replace('\\r',' ');
+           String body=msgBody.replace((char)10,' ').replace((char)13,' ');
            int split=Math.min(body.length(),33);
            if(body.length()>33){
                int sp=body.lastIndexOf(' ',33);
