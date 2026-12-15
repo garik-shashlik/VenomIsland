@@ -13,10 +13,47 @@ public class IslandService extends Service{
  Notification.Builder nb=new Notification.Builder(this,"venom").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("Venom Island работает").setContentText("Нажмите для настроек").setOngoing(true).setContentIntent(PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
  if(Build.VERSION.SDK_INT>=34)startForeground(9,nb.build(),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);else startForeground(9,nb.build());
  wm=(WindowManager)getSystemService(WINDOW_SERVICE);island=new Island(this);
- lp=new WindowManager.LayoutParams(dp(164),dp(68),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);lp.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;lp.y=dp(2);lp.dimAmount=0f;wm.addView(island,lp);
+ lp=new WindowManager.LayoutParams(dp(164),dp(68),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);lp.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;lp.y=dp(2);lp.dimAmount=0f;wm.addView(island,lp);if(VenomAccessibility.instance!=null)migrateOverlay();
  battery=new BroadcastReceiver(){boolean initialized=false;public void onReceive(Context c,Intent intent){int state=intent.getIntExtra(BatteryManager.EXTRA_STATUS,-1);boolean next=state==BatteryManager.BATTERY_STATUS_CHARGING||state==BatteryManager.BATTERY_STATUS_FULL;level=intent.getIntExtra(BatteryManager.EXTRA_LEVEL,0);if(initialized&&next&&!charging){chargeUntil=System.currentTimeMillis()+3300;openFor(3300);}charging=next;initialized=true;island.invalidate();}};
  registerReceiver(battery,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));ui.post(tick);
  }
+
+ /** Switch to a trusted accessibility overlay so the small pill can overlap the
+  * camera/status-bar region. A normal app overlay is below the status bar.
+  * Android may still prohibit this on some Nothing OS builds.
+  */
+ void migrateOverlay(){
+    if(island==null || lp==null) return;
+    try{if(wm!=null)wm.removeViewImmediate(island);}catch(Exception ignored){}
+    VenomAccessibility access=VenomAccessibility.instance;
+    if(access!=null){
+      try{
+        wm=(WindowManager)access.getSystemService(WINDOW_SERVICE);
+        lp.type=WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY;
+        lp.flags=WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            |WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+            |WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+            |WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
+        lp.y=0;
+        if(Build.VERSION.SDK_INT>=28)
+          lp.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        wm.addView(island,lp);
+        island.invalidate();
+        return;
+      }catch(Exception ignored){
+        // Fall back to the normal touchable overlay on restricted devices.
+      }
+    }
+    try{
+       wm=(WindowManager)getSystemService(WINDOW_SERVICE);
+       lp.type=WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+       lp.flags=WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                |WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+       lp.y=dp(2);
+       wm.addView(island,lp);
+    }catch(Exception ignored){}
+ }
+
  void openFor(long time){setExpanded(true);ui.removeCallbacks(collapse);ui.postDelayed(collapse,time);}
  void setExpanded(boolean value){expanded=value;if(lp==null)return;ui.removeCallbacks(collapse);if(value){lp.width=dp(325);lp.height=dp(174);wm.updateViewLayout(island,lp);}island.invalidate();if(!value)ui.postDelayed(()->{if(!expanded&&lp!=null){lp.width=dp(164);lp.height=dp(68);try{wm.updateViewLayout(island,lp);}catch(Exception ignored){}}},680);}
  void media(String cmd){if(player==null)return;try{MediaController.TransportControls c=player.getTransportControls();if(cmd.equals("next"))c.skipToNext();else if(cmd.equals("prev"))c.skipToPrevious();else{PlaybackState p=player.getPlaybackState();if(p!=null&&p.getState()==PlaybackState.STATE_PLAYING)c.pause();else c.play();}}catch(Exception ignored){}refresh();}
