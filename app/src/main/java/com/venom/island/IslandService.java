@@ -10,12 +10,11 @@ public class IslandService extends Service{
  float islandScale(){int pct=getSharedPreferences("venom_settings",MODE_PRIVATE).getInt("size_percent",100);return Math.max(65,Math.min(125,pct))/100f;}
  void applySizeSetting(){
    if(lp==null||wm==null||island==null)return;
-   if(expanded){
-     float s=islandScale();
-     lp.width=dp(Math.max(325f,325f*s));
-     lp.height=dp(Math.max(174f,174f*s));
-     try{wm.updateViewLayout(island,lp);}catch(Exception ignored){}
-   }
+   // Window size depends only on user setting, never on animation progress.
+   float s=islandScale();
+   lp.width=dp(Math.max(325f,325f*s));
+   lp.height=dp(Math.max(174f,174f*s));
+   try{wm.updateViewLayout(island,lp);}catch(Exception ignored){}
    island.invalidate();
  }
  void applyHeightSetting(){
@@ -31,7 +30,8 @@ public class IslandService extends Service{
  Notification.Builder nb=new Notification.Builder(this,"venom").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("GhoulIsland активен").setContentText("Нажмите для настроек").setOngoing(true).setContentIntent(PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
  if(Build.VERSION.SDK_INT>=34)startForeground(9,nb.build(),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);else startForeground(9,nb.build());
  wm=(WindowManager)getSystemService(WINDOW_SERVICE);island=new Island(this);
- lp=new WindowManager.LayoutParams(dp(164),dp(68),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);lp.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;lp.y=dp(positionDp()+2);lp.dimAmount=0f;wm.addView(island,lp);if(VenomAccessibility.instance!=null)migrateOverlay();
+ float initialScale=islandScale();
+ lp=new WindowManager.LayoutParams(dp(Math.max(325f,325f*initialScale)),dp(Math.max(174f,174f*initialScale)),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);lp.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;lp.y=dp(positionDp()+2);lp.dimAmount=0f;wm.addView(island,lp);if(VenomAccessibility.instance!=null)migrateOverlay();
  battery=new BroadcastReceiver(){boolean initialized=false;public void onReceive(Context c,Intent intent){int state=intent.getIntExtra(BatteryManager.EXTRA_STATUS,-1);boolean next=state==BatteryManager.BATTERY_STATUS_CHARGING||state==BatteryManager.BATTERY_STATUS_FULL;level=intent.getIntExtra(BatteryManager.EXTRA_LEVEL,0);if(initialized&&next&&!charging){chargeUntil=System.currentTimeMillis()+3300;openFor(3300);}charging=next;initialized=true;island.invalidate();}};
  registerReceiver(battery,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));ui.post(tick);
  }
@@ -75,22 +75,11 @@ public class IslandService extends Service{
  void openFor(long time){setExpanded(true);ui.removeCallbacks(collapse);ui.postDelayed(collapse,time);}
  void setExpanded(boolean value){
    expanded=value;
-   if(lp==null||island==null)return;
    ui.removeCallbacks(collapse);
-   if(value){
-      float s=islandScale();
-      lp.width=dp(Math.max(325f,325f*s));lp.height=dp(Math.max(174f,174f*s));
-      try{wm.updateViewLayout(island,lp);}catch(Exception ignored){}
-   }
-   island.animateTo(value);
-   if(!value)ui.postDelayed(()->{
-      if(!expanded&&lp!=null&&island!=null&&island.morph<.01f){
-         lp.width=dp(164);lp.height=dp(68);
-         try{wm.updateViewLayout(island,lp);}catch(Exception ignored){}
-      }
-   },440);
+   // No updateViewLayout here. Keep window geometry fixed for the entire morph.
+   if(island!=null)island.animateTo(value);
  }
- void media(String cmd){if(player==null)return;try{MediaController.TransportControls c=player.getTransportControls();if(cmd.equals("next"))c.skipToNext();else if(cmd.equals("prev"))c.skipToPrevious();else{PlaybackState p=player.getPlaybackState();if(p!=null&&p.getState()==PlaybackState.STATE_PLAYING)c.pause();else c.play();}}catch(Exception ignored){}refresh();}
+  void media(String cmd){if(player==null)return;try{MediaController.TransportControls c=player.getTransportControls();if(cmd.equals("next"))c.skipToNext();else if(cmd.equals("prev"))c.skipToPrevious();else{PlaybackState p=player.getPlaybackState();if(p!=null&&p.getState()==PlaybackState.STATE_PLAYING)c.pause();else c.play();}}catch(Exception ignored){}refresh();}
  void refresh(){
   player=null;playing=false;
   String nextSong="ONE-EYED GHOUL",nextArtist="KAGUNE AWAKENS";
@@ -138,15 +127,15 @@ public class IslandService extends Service{
    final Paint p=new Paint(3);
    float morph=0f, downY;
    ValueAnimator transition;
-   final PathInterpolator openCurve=new PathInterpolator(.18f,.72f,.24f,1f);
-   final PathInterpolator closeCurve=new PathInterpolator(.42f,0f,.84f,.22f);
+   final PathInterpolator openCurve=new PathInterpolator(.20f,.65f,.24f,1f);
+   final PathInterpolator closeCurve=new PathInterpolator(.45f,0f,.78f,.36f);
    Island(Context context){super(context);setBackgroundColor(Color.TRANSPARENT);setLayerType(View.LAYER_TYPE_HARDWARE,null);}
    void animateTo(boolean show){
       if(transition!=null)transition.cancel();
       float end=show?1f:0f;
       if(Math.abs(morph-end)<.001f){morph=end;invalidate();return;}
       transition=ValueAnimator.ofFloat(morph,end);
-      transition.setDuration((long)((show?440:320)*Math.abs(end-morph)));
+      transition.setDuration(Math.max(85L,(long)((show?480:370)*Math.abs(end-morph))));
       transition.setInterpolator(show?openCurve:closeCurve);
       transition.addUpdateListener(a->{morph=(Float)a.getAnimatedValue();invalidate();});
       transition.start();
@@ -167,9 +156,10 @@ public class IslandService extends Service{
       // Timeline-driven transformation: quick horizontal stretch, then vertical reveal.
       // Using a single animation clock avoids frame-rate-dependent rubber-band motion.
       float t=Math.max(0f,Math.min(1f,morph));
-      float horizontal=Math.min(1f,t/.73f);
+      // Width advances first; height and contents follow a fraction later.
+      float horizontal=Math.max(0f,Math.min(1f,t/.82f));
       horizontal=horizontal*horizontal*(3f-2f*horizontal);
-      float vertical=Math.max(0f,Math.min(1f,(t-.24f)/.76f));
+      float vertical=Math.max(0f,Math.min(1f,(t-.23f)/.77f));
       vertical=vertical*vertical*(3f-2f*vertical);
       float width=mix(92f,299f,horizontal);
       float height=mix(29f,124f,vertical);
@@ -206,9 +196,9 @@ public class IslandService extends Service{
         canvas.restore();
       }
 
-      if(t>.42f){
-        // Contents fade in after the expanding shell has enough room.
-        float opacity=Math.max(0f,Math.min(1f,(t-.42f)/.43f));
+      if(t>.57f){
+        // No lettering inside a tiny pill; contents emerge only after height opens.
+        float opacity=Math.max(0f,Math.min(1f,(t-.57f)/.33f));
         canvas.saveLayerAlpha(left,top,left+width,top+height,(int)(255*opacity));
         if(fresh){
           text(canvas,shorten(msgApp,27),left+17,top+22,11,0xffff4566);
