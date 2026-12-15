@@ -3,7 +3,7 @@ import android.animation.ValueAnimator;import android.view.animation.PathInterpo
 public class IslandService extends Service{
  static IslandService current; static void ping(){if(current!=null)current.ui.post(current::refresh);}
  static boolean showMessage(String app,String sender,String body){IslandService v=current;if(v==null||v.hidden||v.island==null||v.island.getVisibility()!=View.VISIBLE)return false;v.ui.post(()->{v.msgApp=app;v.msgSender=sender;v.msgBody=body;v.msgUntil=System.currentTimeMillis()+5500;v.openFor(5400);});return true;}
- final Handler ui=new Handler(Looper.getMainLooper()); WindowManager wm; WindowManager.LayoutParams lp; Island island; BroadcastReceiver battery; MediaController player;
+ final Handler ui=new Handler(Looper.getMainLooper()); WindowManager wm; WindowManager.LayoutParams lp, touchLp; Island island; View touchView; BroadcastReceiver battery; MediaController player;
  boolean expanded=false,charging=false,playing=false,wasPlaying=false,hidden=false;int level=0;String song="ONE-EYED GHOUL",artist="KAGUNE AWAKENS",msgApp="",msgSender="",msgBody="";long msgUntil=0,chargeUntil=0;android.graphics.Bitmap albumArt=null;long mediaDuration=0,mediaPosition=0,mediaUpdateTime=0;float mediaSpeed=1f;
  int dp(float n){return Math.round(getResources().getDisplayMetrics().density*n);}
  int positionDp(){return getSharedPreferences("venom_settings",MODE_PRIVATE).getInt("height_dp",0);}
@@ -16,12 +16,14 @@ public class IslandService extends Service{
    lp.height=dp(Math.max(174f,174f*s));
    try{wm.updateViewLayout(island,lp);}catch(Exception ignored){}
    island.invalidate();
+   updateTouchBounds();
  }
  void applyHeightSetting(){
    if(lp==null||wm==null||island==null)return;
    // Normal overlay is anchored below the system bar; accessibility overlay uses display coordinates.
    lp.y=dp(positionDp()+(lp.type==WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY?0:2));
    try{wm.updateViewLayout(island,lp);}catch(Exception ignored){}
+   updateTouchBounds();
  }
  final Runnable collapse=()->setExpanded(false);
  final Runnable tick=new Runnable(){public void run(){refresh();ui.postDelayed(this,850);}};
@@ -31,7 +33,43 @@ public class IslandService extends Service{
  if(Build.VERSION.SDK_INT>=34)startForeground(9,nb.build(),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);else startForeground(9,nb.build());
  wm=(WindowManager)getSystemService(WINDOW_SERVICE);island=new Island(this);
  float initialScale=islandScale();
- lp=new WindowManager.LayoutParams(dp(Math.max(325f,325f*initialScale)),dp(Math.max(174f,174f*initialScale)),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);lp.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;lp.y=dp(positionDp()+2);lp.dimAmount=0f;wm.addView(island,lp);if(VenomAccessibility.instance!=null)migrateOverlay();
+ lp=new WindowManager.LayoutParams(dp(Math.max(325f,325f*initialScale)),dp(Math.max(174f,174f*initialScale)),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);lp.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;
+ lp.y=dp(positionDp()+2);lp.dimAmount=0f;
+ lp.flags|=WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+ wm.addView(island,lp);
+ // A separate transparent input window sits only over the visible pill/card.
+ // The large rendering surface itself never intercepts touches.
+ touchView=new View(this);
+ touchView.setBackgroundColor(Color.TRANSPARENT);
+ touchView.setOnTouchListener(new View.OnTouchListener(){
+   float downY;
+   @Override public boolean onTouch(View v,MotionEvent event){
+      if(event.getActionMasked()==MotionEvent.ACTION_DOWN){
+         downY=event.getY();return true;
+      }
+      if(event.getActionMasked()==MotionEvent.ACTION_UP){
+         float scale=islandScale();
+         if(expanded&&event.getY()-downY<-dp(24f*scale)){
+            setExpanded(false);return true;
+         }
+         if(expanded&&playing&&event.getY()>dp(79f*scale)){
+            float x=event.getX()/Math.max(1f,v.getWidth());
+            media(x<.38f?"prev":x>.62f?"next":"toggle");
+            return true;
+         }
+         setExpanded(!expanded);return true;
+      }
+      return true;
+   }
+ });
+ touchLp=new WindowManager.LayoutParams(dp(104f*initialScale),dp(40f*initialScale),
+     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|
+     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
+ touchLp.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;
+ touchLp.y=lp.y+dp(5f*initialScale);
+ wm.addView(touchView,touchLp);
+ if(VenomAccessibility.instance!=null)migrateOverlay();
  battery=new BroadcastReceiver(){boolean initialized=false;public void onReceive(Context c,Intent intent){int state=intent.getIntExtra(BatteryManager.EXTRA_STATUS,-1);boolean next=state==BatteryManager.BATTERY_STATUS_CHARGING||state==BatteryManager.BATTERY_STATUS_FULL;level=intent.getIntExtra(BatteryManager.EXTRA_LEVEL,0);if(initialized&&next&&!charging){chargeUntil=System.currentTimeMillis()+3300;openFor(3300);}charging=next;initialized=true;island.invalidate();}};
  registerReceiver(battery,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));ui.post(tick);
  }
@@ -41,43 +79,65 @@ public class IslandService extends Service{
   * Android may still prohibit this on some Nothing OS builds.
   */
  void migrateOverlay(){
-    if(island==null || lp==null) return;
-    try{if(wm!=null)wm.removeViewImmediate(island);}catch(Exception ignored){}
+    if(island==null||lp==null||touchLp==null||touchView==null)return;
+    try{wm.removeViewImmediate(touchView);}catch(Exception ignored){}
+    try{wm.removeViewImmediate(island);}catch(Exception ignored){}
     VenomAccessibility access=VenomAccessibility.instance;
-    if(access!=null){
-      try{
-        wm=(WindowManager)access.getSystemService(WINDOW_SERVICE);
-        lp.type=WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY;
-        lp.flags=WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-            |WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-            |WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-            |WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
-        lp.y=dp(positionDp());
-        if(Build.VERSION.SDK_INT>=28)
-          lp.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-        wm.addView(island,lp);
-        island.invalidate();
-        return;
-      }catch(Exception ignored){
-        // Fall back to the normal touchable overlay on restricted devices.
-      }
+    wm=(WindowManager)(access!=null?access.getSystemService(WINDOW_SERVICE):getSystemService(WINDOW_SERVICE));
+    int type=access!=null?WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+                         :WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+    lp.type=type;
+    touchLp.type=type;
+    int baseFlags=WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|
+                  WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+    if(access!=null)baseFlags|=WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN|
+                               WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
+    lp.flags=baseFlags|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+    touchLp.flags=baseFlags;
+    lp.y=dp(positionDp()+(access!=null?0:2));
+    if(Build.VERSION.SDK_INT>=28&&access!=null){
+        lp.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        touchLp.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
     }
     try{
-       wm=(WindowManager)getSystemService(WINDOW_SERVICE);
-       lp.type=WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
-       lp.flags=WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                |WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
-       lp.y=dp(positionDp()+2);
        wm.addView(island,lp);
-    }catch(Exception ignored){}
+       wm.addView(touchView,touchLp);
+       updateTouchBounds();
+       island.invalidate();
+    }catch(Exception e){
+       // Fall back to the regular overlay on restricted Android builds.
+       if(access!=null){
+          try{wm.removeViewImmediate(touchView);}catch(Exception ignored){}
+          try{wm.removeViewImmediate(island);}catch(Exception ignored){}
+          wm=(WindowManager)getSystemService(WINDOW_SERVICE);
+          lp.type=WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+          touchLp.type=WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+          lp.flags=WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|
+               WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|
+               WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+          touchLp.flags=WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|
+               WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+          lp.y=dp(positionDp()+2);
+          try{wm.addView(island,lp);wm.addView(touchView,touchLp);updateTouchBounds();}catch(Exception ignored){}
+       }
+    }
  }
-
+ void updateTouchBounds(){
+    if(wm==null||lp==null||touchLp==null||touchView==null)return;
+    float s=islandScale();
+    // Hitbox follows actual drawn capsule, not the 325x174dp renderer viewport.
+    touchLp.width=dp((expanded?299f:104f)*s);
+    touchLp.height=dp((expanded?124f:40f)*s);
+    touchLp.y=lp.y+dp((expanded?7f:5f)*s);
+    try{wm.updateViewLayout(touchView,touchLp);}catch(Exception ignored){}
+ }
  void openFor(long time){setExpanded(true);ui.removeCallbacks(collapse);ui.postDelayed(collapse,time);}
  void setExpanded(boolean value){
    expanded=value;
    ui.removeCallbacks(collapse);
    // No updateViewLayout here. Keep window geometry fixed for the entire morph.
    if(island!=null)island.animateTo(value);
+   updateTouchBounds();
  }
   void media(String cmd){if(player==null)return;try{MediaController.TransportControls c=player.getTransportControls();if(cmd.equals("next"))c.skipToNext();else if(cmd.equals("prev"))c.skipToPrevious();else{PlaybackState p=player.getPlaybackState();if(p!=null&&p.getState()==PlaybackState.STATE_PLAYING)c.pause();else c.play();}}catch(Exception ignored){}refresh();}
  void refresh(){
@@ -116,12 +176,15 @@ public class IslandService extends Service{
   if(playing&&!wasPlaying)openFor(3600);
   wasPlaying=playing;
   boolean game=isGame();
-  if(game!=hidden){hidden=game;island.setVisibility(game?View.GONE:View.VISIBLE);if(game)setExpanded(false);}
+  if(game!=hidden){hidden=game;island.setVisibility(game?View.GONE:View.VISIBLE);
+      if(touchView!=null)touchView.setVisibility(game?View.GONE:View.VISIBLE);
+      if(game)setExpanded(false);}
   island.invalidate();
  }
  boolean isGame(){try{AppOpsManager op=(AppOpsManager)getSystemService(APP_OPS_SERVICE);if(op.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,android.os.Process.myUid(),getPackageName())!=AppOpsManager.MODE_ALLOWED)return false;UsageStatsManager sm=(UsageStatsManager)getSystemService(USAGE_STATS_SERVICE);UsageEvents e=sm.queryEvents(System.currentTimeMillis()-10000,System.currentTimeMillis());UsageEvents.Event item=new UsageEvents.Event();String pkg=null;while(e.hasNextEvent()){e.getNextEvent(item);if(item.getEventType()==UsageEvents.Event.ACTIVITY_RESUMED)pkg=item.getPackageName();}if(pkg==null||pkg.equals(getPackageName()))return false;ApplicationInfo info=getPackageManager().getApplicationInfo(pkg,0);return info.category==ApplicationInfo.CATEGORY_GAME;}catch(Exception ignored){return false;}}
  public int onStartCommand(Intent i,int flags,int id){return START_STICKY;}
- public void onDestroy(){ui.removeCallbacksAndMessages(null);if(battery!=null)unregisterReceiver(battery);if(island!=null&&wm!=null){if(island.transition!=null)island.transition.cancel();wm.removeView(island);}current=null;super.onDestroy();}
+ public void onDestroy(){ui.removeCallbacksAndMessages(null);if(battery!=null)unregisterReceiver(battery);if(touchView!=null&&wm!=null)try{wm.removeView(touchView);}catch(Exception ignored){}
+   if(island!=null&&wm!=null){if(island.transition!=null)island.transition.cancel();try{wm.removeView(island);}catch(Exception ignored){}}current=null;super.onDestroy();}
  public IBinder onBind(Intent i){return null;}
  class Island extends View {
    final Paint p=new Paint(3);
