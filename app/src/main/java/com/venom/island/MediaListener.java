@@ -6,7 +6,7 @@ import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
-/** Copies available message details to VenomIsland before removing eligible notifications. */
+/** GhoulIsland notification preview: messages and visible TikTok activity. */
 public class MediaListener extends NotificationListenerService {
     @Override public void onListenerConnected() { IslandService.ping(); }
 
@@ -18,6 +18,8 @@ public class MediaListener extends NotificationListenerService {
     private String appLabel(String pkg) {
         if (pkg.equals("org.telegram.messenger") || pkg.equals("org.telegram.messenger.web")
             || pkg.equals("org.thunderdog.challegram")) return "Telegram";
+        if (pkg.equals("com.zhiliaoapp.musically") || pkg.equals("com.ss.android.ugc.trill")
+                || pkg.equals("com.ss.android.ugc.aweme")) return "TikTok";
         try {
             ApplicationInfo info=getPackageManager().getApplicationInfo(pkg,0);
             return clean(getPackageManager().getApplicationLabel(info));
@@ -34,7 +36,12 @@ public class MediaListener extends NotificationListenerService {
         if ((n.flags & ignored) != 0 || !sbn.isClearable()) return;
 
         String category = n.category;
-        if (!Notification.CATEGORY_MESSAGE.equals(category)
+        String pkg = sbn.getPackageName();
+        boolean tiktok = pkg.equals("com.zhiliaoapp.musically")
+                || pkg.equals("com.ss.android.ugc.trill")
+                || pkg.equals("com.ss.android.ugc.aweme");
+        // TikTok commonly uses non-message notification categories for follows, comments and likes.
+        if (!tiktok && !Notification.CATEGORY_MESSAGE.equals(category)
                 && !Notification.CATEGORY_EMAIL.equals(category)) return;
 
         Bundle b=n.extras;
@@ -56,8 +63,9 @@ public class MediaListener extends NotificationListenerService {
         }
         // Never remove a message from Android unless its readable contents are available.
         if(body.isEmpty() || sender.isEmpty()) return;
+        // Don't erase TikTok activity notifications: the user may want to revisit them.
         boolean shown=IslandService.showMessage(appLabel(sbn.getPackageName()),sender,body);
-        if(shown) {
+        if(shown && !tiktok) {
             try { cancelNotification(sbn.getKey()); }
             catch(SecurityException ignoredException) { }
         }
