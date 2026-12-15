@@ -37,17 +37,29 @@ public class MediaListener extends NotificationListenerService {
 
         String category = n.category;
         String pkg = sbn.getPackageName();
-        boolean tiktok = pkg.equals("com.zhiliaoapp.musically")
-                || pkg.equals("com.ss.android.ugc.trill")
-                || pkg.equals("com.ss.android.ugc.aweme");
-        // TikTok commonly uses non-message notification categories for follows, comments and likes.
-        if (!tiktok && !Notification.CATEGORY_MESSAGE.equals(category)
-                && !Notification.CATEGORY_EMAIL.equals(category)) return;
+        // Many apps (TikTok included) classify direct messages, comments and
+        // social alerts as null/STATUS rather than MESSAGE; read them by content.
+        // Never intercept calls, alarms, navigation or media/ongoing services.
+        if (Notification.CATEGORY_CALL.equals(category)
+                || Notification.CATEGORY_ALARM.equals(category)
+                || Notification.CATEGORY_TRANSPORT.equals(category)
+                || Notification.CATEGORY_SERVICE.equals(category)
+                || Notification.CATEGORY_NAVIGATION.equals(category)
+                || Notification.CATEGORY_PROGRESS.equals(category)
+                || Notification.CATEGORY_SYSTEM.equals(category)) return;
 
         Bundle b=n.extras;
         String sender=clean(b.getCharSequence(Notification.EXTRA_TITLE));
         String body=clean(b.getCharSequence(Notification.EXTRA_BIG_TEXT));
         if(body.isEmpty())body=clean(b.getCharSequence(Notification.EXTRA_TEXT));
+        if(body.isEmpty()){
+            CharSequence[] lines=b.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+            if(lines!=null)for(int index=lines.length-1;index>=0;index--){
+                body=clean(lines[index]);if(!body.isEmpty())break;
+            }
+        }
+        if(body.isEmpty())body=clean(b.getCharSequence(Notification.EXTRA_SUB_TEXT));
+        if(sender.isEmpty())sender=appLabel(pkg);
 
         if(body.isEmpty() && b.getParcelableArray(Notification.EXTRA_MESSAGES)!=null) {
             try {
@@ -63,11 +75,11 @@ public class MediaListener extends NotificationListenerService {
         }
         // Never remove a message from Android unless its readable contents are available.
         if(body.isEmpty() || sender.isEmpty()) return;
-        boolean shown=IslandService.showMessage(appLabel(sbn.getPackageName()),sender,body);
-        // TikTok follows the same interception path as Telegram: cancel only after display.
-        if(shown) {
+        // Show before removing: never silently lose notifications if the island is off.
+        boolean shown=IslandService.showMessage(appLabel(pkg),sender,body);
+        if(shown){
             try { cancelNotification(sbn.getKey()); }
-            catch(SecurityException ignoredException) { }
+            catch(Exception ignoredException) { }
         }
     }
 
