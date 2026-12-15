@@ -4,7 +4,7 @@ public class IslandService extends Service{
  static IslandService current; static void ping(){if(current!=null)current.ui.post(current::refresh);}
  static boolean showMessage(String app,String sender,String body){IslandService v=current;if(v==null||v.hidden||v.island==null||v.island.getVisibility()!=View.VISIBLE)return false;v.ui.post(()->{v.msgApp=app;v.msgSender=sender;v.msgBody=body;v.msgUntil=System.currentTimeMillis()+5500;v.openFor(5400);});return true;}
  final Handler ui=new Handler(Looper.getMainLooper()); WindowManager wm; WindowManager.LayoutParams lp; Island island; BroadcastReceiver battery; MediaController player;
- boolean expanded=false,charging=false,playing=false,wasPlaying=false,hidden=false;int level=0;String song="SYMBIOTE CORE",artist="TOUCH TO AWAKEN",msgApp="",msgSender="",msgBody="";long msgUntil=0,chargeUntil=0;android.graphics.Bitmap albumArt=null;long mediaDuration=0,mediaPosition=0,mediaUpdateTime=0;float mediaSpeed=1f;
+ boolean expanded=false,charging=false,playing=false,wasPlaying=false,hidden=false;int level=0;String song="ONE-EYED GHOUL",artist="KAGUNE AWAKENS",msgApp="",msgSender="",msgBody="";long msgUntil=0,chargeUntil=0;android.graphics.Bitmap albumArt=null;long mediaDuration=0,mediaPosition=0,mediaUpdateTime=0;float mediaSpeed=1f;
  int dp(float n){return Math.round(getResources().getDisplayMetrics().density*n);}
  int positionDp(){return getSharedPreferences("venom_settings",MODE_PRIVATE).getInt("height_dp",0);}
  float islandScale(){int pct=getSharedPreferences("venom_settings",MODE_PRIVATE).getInt("size_percent",100);return Math.max(65,Math.min(125,pct))/100f;}
@@ -27,8 +27,8 @@ public class IslandService extends Service{
  final Runnable collapse=()->setExpanded(false);
  final Runnable tick=new Runnable(){public void run(){refresh();ui.postDelayed(this,850);}};
  public void onCreate(){super.onCreate();current=this;if(!Settings.canDrawOverlays(this)){stopSelf();return;}
- NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel("venom","Venom Island active",NotificationManager.IMPORTANCE_LOW));
- Notification.Builder nb=new Notification.Builder(this,"venom").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("Venom Island работает").setContentText("Нажмите для настроек").setOngoing(true).setContentIntent(PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
+ NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel("venom","GhoulIsland active",NotificationManager.IMPORTANCE_LOW));
+ Notification.Builder nb=new Notification.Builder(this,"venom").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("GhoulIsland активен").setContentText("Нажмите для настроек").setOngoing(true).setContentIntent(PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
  if(Build.VERSION.SDK_INT>=34)startForeground(9,nb.build(),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);else startForeground(9,nb.build());
  wm=(WindowManager)getSystemService(WINDOW_SERVICE);island=new Island(this);
  lp=new WindowManager.LayoutParams(dp(164),dp(68),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);lp.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;lp.y=dp(positionDp()+2);lp.dimAmount=0f;wm.addView(island,lp);if(VenomAccessibility.instance!=null)migrateOverlay();
@@ -77,7 +77,7 @@ public class IslandService extends Service{
  void media(String cmd){if(player==null)return;try{MediaController.TransportControls c=player.getTransportControls();if(cmd.equals("next"))c.skipToNext();else if(cmd.equals("prev"))c.skipToPrevious();else{PlaybackState p=player.getPlaybackState();if(p!=null&&p.getState()==PlaybackState.STATE_PLAYING)c.pause();else c.play();}}catch(Exception ignored){}refresh();}
  void refresh(){
   player=null;playing=false;
-  String nextSong="SYMBIOTE CORE",nextArtist="TOUCH TO AWAKEN";
+  String nextSong="ONE-EYED GHOUL",nextArtist="KAGUNE AWAKENS";
   android.graphics.Bitmap nextArt=null;
   long nextDuration=0,nextPosition=0,nextUpdated=0;
   float nextSpeed=1f;
@@ -165,8 +165,27 @@ public class IslandService extends Service{
       blob.cubicTo(left-5*t*(1-t),top+ih*.65f,left+6*t*(1-t),top+ih*.32f,left,top+rad);
       blob.quadTo(left,top,left+rad,top);
       blob.close();
-      color(0xff020204);canvas.drawPath(blob,p);
-      color(0xff242429);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.8f);
+      // Veins of a crimson kagune appear while the ghoul unfolds.
+      if(t>.02f&&t<.96f){
+        float open=(float)Math.sin(Math.PI*Math.min(1f,Math.max(0f,t)));
+        for(int k=0;k<4;k++){
+          float side=k<2?-1f:1f;
+          float shift=(k%2==0?-.3f:.3f)*ih;
+          float rootX=center+side*(iw*.35f);
+          float rootY=top+ih*.5f+shift;
+          float tipX=rootX+side*(12f+22f*open);
+          float tipY=rootY+(k%2==0?-1f:1f)*(9f+12f*open);
+          Path kagune=new Path();
+          kagune.moveTo(rootX,rootY);
+          kagune.cubicTo(rootX+side*9f,rootY-12f*open,
+              tipX-side*7f,tipY+13f*open,tipX,tipY);
+          color(0xffd91639);p.setStyle(Paint.Style.STROKE);
+          p.setStrokeWidth(1.7f+1.6f*open);p.setStrokeCap(Paint.Cap.ROUND);
+          canvas.drawPath(kagune,p);p.setStyle(Paint.Style.FILL);
+        }
+      }
+      color(0xff080609);canvas.drawPath(blob,p);
+      color(0xff5d1b2c);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.8f);
       canvas.drawPath(blob,p);p.setStyle(Paint.Style.FILL);
 
       if(t>.06f&&t<.98f){
@@ -182,7 +201,10 @@ public class IslandService extends Service{
       }
       float coreX=center+mix(23,iw/2-23,eased);
       float coreY=top+mix(15,19,eased);
-      color(0xfff23e45);canvas.drawCircle(coreX,coreY,2.1f+.5f*beat,p);
+      // Kakugan-inspired red iris: a thin white glint around a crimson pupil.
+      color(0xffefeff3);canvas.drawCircle(coreX,coreY,4.0f+.35f*beat,p);
+      color(0xffe62244);canvas.drawCircle(coreX,coreY,3.0f+.5f*beat,p);
+      color(0xff280609);canvas.drawCircle(coreX,coreY,1.3f,p);
 
       // The reference video's idle micro-island breathes with live red waveform strokes.
       if(t<.5f&&playing){
@@ -191,7 +213,7 @@ public class IslandService extends Service{
            float wave=(float)Math.abs(Math.sin(now/175f+i*.79f));
            float x=center+19+i*4.4f;
            float h=(3.5f+9f*wave)*opacity;
-           color(0xfff04b65);p.setStrokeWidth(2.15f);p.setStrokeCap(Paint.Cap.ROUND);
+           color(0xfffb345b);p.setStrokeWidth(2.15f);p.setStrokeCap(Paint.Cap.ROUND);
            canvas.drawLine(x,top+ih/2-h/2,x,top+ih/2+h/2,p);
          }
       }
@@ -221,10 +243,10 @@ public class IslandService extends Service{
              color(0xff38141d);canvas.drawRect(ax,ay,ax+as,ay+as,p);
              color(0xffb6203d);canvas.drawCircle(ax+as*.4f,ay+as*.52f,15,p);
              color(0xfff3476b);canvas.drawCircle(ax+as*.57f,ay+as*.39f,10,p);
-             text(canvas,"V",ax+17,ay+34,22,0xfff6d9df);
+             text(canvas,"眼",ax+13,ay+33,20,0xfff6d9df);
           }
           canvas.restore();
-          text(canvas,shorten(song,27),left+77,top+39,14,0xfffc596a);
+          text(canvas,shorten(song,27),left+77,top+39,14,0xffff3658);
           text(canvas,shorten(artist,32),left+77,top+59,10,0xffc7c6ce);
           float fraction=0f;
           if(mediaDuration>0){
@@ -233,20 +255,20 @@ public class IslandService extends Service{
           }
           float lineY=top+86;
           color(0xff383842);canvas.drawRoundRect(left+20,lineY,left+iw-20,lineY+3,2,2,p);
-          color(0xffef4467);canvas.drawRoundRect(left+20,lineY,left+20+(iw-40)*fraction,lineY+3,2,2,p);
+          color(0xffe32245);canvas.drawRoundRect(left+20,lineY,left+20+(iw-40)*fraction,lineY+3,2,2,p);
           color(0xfff9c9d3);canvas.drawCircle(left+20+(iw-40)*fraction,lineY+1.5f,3.8f,p);
           // Pressable transport targets aligned with the actual touch handler.
           text(canvas,"◀◀",left+53,top+125,19,0xffe6d6df);
           text(canvas,"Ⅱ",center-8,top+128,26,0xfffff7fa);
           text(canvas,"▶▶",left+iw-92,top+125,19,0xffe6d6df);
         }else{
-          String mode=now<chargeUntil?"CHARGING":"SYMBIOTE CORE";
-          text(canvas,mode,left+18,top+27,11,0xfffc596a);
+          String mode=now<chargeUntil?"CHARGING":"ONE-EYED GHOUL";
+          text(canvas,mode,left+18,top+27,11,0xffff3658);
           String headline=charging?"БАТАРЕЯ "+level+"%":"AWAKE";
           text(canvas,shorten(headline,30),left+18,top+56,17,0xffffffff);
-          text(canvas,charging?"ENERGY FLOW":"VENOM ISLAND",left+18,top+77,11,0xff9899a3);
+          text(canvas,charging?"RC CELL SURGE":"GHOUL ISLAND",left+18,top+77,11,0xff9899a3);
           color(0xff35353c);canvas.drawRoundRect(left+20,top+104,left+iw-20,top+108,3,3,p);
-          color(0xffec4865);canvas.drawRoundRect(left+20,top+104,left+20+(iw-40)*(charging?level/100f:.5f),top+108,3,3,p);
+          color(0xffe32245);canvas.drawRoundRect(left+20,top+104,left+20+(iw-40)*(charging?level/100f:.5f),top+108,3,3,p);
         }
         canvas.restore();
       }
