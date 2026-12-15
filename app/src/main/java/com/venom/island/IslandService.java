@@ -31,7 +31,7 @@ public class IslandService extends Service{
  Notification.Builder nb=new Notification.Builder(this,"venom").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("GhoulIsland активен").setContentText("Нажмите для настроек").setOngoing(true).setContentIntent(PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
  if(Build.VERSION.SDK_INT>=34)startForeground(9,nb.build(),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);else startForeground(9,nb.build());
  wm=(WindowManager)getSystemService(WINDOW_SERVICE);island=new Island(this);
- lp=new WindowManager.LayoutParams(dp(164),dp(68),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);lp.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;lp.y=dp(positionDp()+2);lp.dimAmount=0f;wm.addView(island,lp);if(VenomAccessibility.instance!=null)migrateOverlay();
+ lp=new WindowManager.LayoutParams(dp(268),dp(140),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);lp.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;lp.y=dp(positionDp()+2);lp.dimAmount=0f;wm.addView(island,lp);if(VenomAccessibility.instance!=null)migrateOverlay();
  battery=new BroadcastReceiver(){boolean initialized=false;public void onReceive(Context c,Intent intent){int state=intent.getIntExtra(BatteryManager.EXTRA_STATUS,-1);boolean next=state==BatteryManager.BATTERY_STATUS_CHARGING||state==BatteryManager.BATTERY_STATUS_FULL;level=intent.getIntExtra(BatteryManager.EXTRA_LEVEL,0);if(initialized&&next&&!charging){chargeUntil=System.currentTimeMillis()+3300;openFor(3300);}charging=next;initialized=true;island.invalidate();}};
  registerReceiver(battery,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));ui.post(tick);
  }
@@ -73,7 +73,7 @@ public class IslandService extends Service{
  }
 
  void openFor(long time){setExpanded(true);ui.removeCallbacks(collapse);ui.postDelayed(collapse,time);}
- void setExpanded(boolean value){expanded=value;if(lp==null)return;ui.removeCallbacks(collapse);if(value){float s=islandScale();lp.width=dp(Math.max(325f,325f*s));lp.height=dp(Math.max(174f,174f*s));wm.updateViewLayout(island,lp);}island.invalidate();if(!value)ui.postDelayed(()->{if(!expanded&&lp!=null){lp.width=dp(164);lp.height=dp(68);try{wm.updateViewLayout(island,lp);}catch(Exception ignored){}}},680);}
+ void setExpanded(boolean value){expanded=value;if(lp==null)return;ui.removeCallbacks(collapse);if(value){float s=islandScale();lp.width=dp(Math.max(325f,325f*s));lp.height=dp(Math.max(174f,174f*s));wm.updateViewLayout(island,lp);}island.invalidate();if(!value)ui.postDelayed(()->{if(!expanded&&lp!=null){lp.width=dp(268);lp.height=dp(140);try{wm.updateViewLayout(island,lp);}catch(Exception ignored){}}},680);}
  void media(String cmd){if(player==null)return;try{MediaController.TransportControls c=player.getTransportControls();if(cmd.equals("next"))c.skipToNext();else if(cmd.equals("prev"))c.skipToPrevious();else{PlaybackState p=player.getPlaybackState();if(p!=null&&p.getState()==PlaybackState.STATE_PLAYING)c.pause();else c.play();}}catch(Exception ignored){}refresh();}
  void refresh(){
   player=null;playing=false;
@@ -129,6 +129,75 @@ public class IslandService extends Service{
    }
    float mix(float a,float b,float t){return a+(b-a)*t;}
    String shorten(String s,int max){if(s==null)return "";return s.length()>max?s.substring(0,max-1)+"…":s;}
+   // Organic four-lobe kagune. Tapered closed silhouettes, inner veins, damped motion.
+   // Drawn entirely inside the enlarged transparent idle window, behind the capsule.
+   void drawKagune(Canvas c,float cx,float pillTop,long now,float strength){
+      if(strength<=.001f)return;
+      float sec=now/1000f;
+      float midY=pillTop+16f;
+      c.saveLayerAlpha(0,0,getWidth()/getResources().getDisplayMetrics().density,
+          getHeight()/getResources().getDisplayMetrics().density,
+          Math.min(255,Math.round(235f*strength)));
+      for(int i=0;i<4;i++){
+         float side=i<2?-1f:1f;
+         boolean upper=(i%2==0);
+         float phase=i*1.63f;
+         float slither=(float)Math.sin(sec*(upper?1.38f:1.04f)+phase);
+         float slow=(float)Math.sin(sec*.54f+phase*.78f);
+         float rootX=cx+side*(upper?29f:39f);
+         float rootY=midY+(upper?-2f:8f);
+         float reach=(upper?73f:91f)*(.93f+.07f*slow);
+         float tipX=rootX+side*(reach+5.0f*slither);
+         float tipY=rootY+(upper?26f:58f)+6.5f*(float)Math.sin(sec*1.2f+phase);
+         float bendX=rootX+side*(upper?28f:34f);
+         float bendY=rootY+(upper?-7f:21f)+3.5f*slither;
+         float thick=upper?7.2f:9.6f;
+         // An asymmetric fleshy teardrop, not a constant-width stroke.
+         Path flesh=new Path();
+         flesh.moveTo(rootX,rootY-thick*.7f);
+         flesh.cubicTo(bendX, bendY-10f,
+               tipX-side*20f,tipY-(upper?17f:20f),tipX,tipY);
+         flesh.cubicTo(tipX-side*4f,tipY+2.5f,
+               tipX-side*15f,tipY+(upper?7f:12f),
+               bendX+side*7f,bendY+thick);
+         flesh.cubicTo(rootX+side*12f,rootY+thick*1.25f,
+               rootX+side*3f,rootY+thick*.6f,rootX,rootY-thick*.7f);
+         flesh.close();
+         color(0xff571323);
+         p.setShader(new LinearGradient(rootX,rootY,tipX,tipY,
+             new int[]{0xff17060c,0xff631325,0xffb6203d,0xff3d0919},
+             new float[]{0f,.26f,.62f,1f},Shader.TileMode.CLAMP));
+         c.drawPath(flesh,p);
+         p.setShader(null);
+         // A dimensional dark cord on the underside.
+         Path ridge=new Path();
+         ridge.moveTo(rootX,rootY+thick*.3f);
+         ridge.cubicTo(bendX+side*4f,bendY+thick*.7f,
+             tipX-side*19f,tipY+7f,tipX,tipY);
+         color(0xff230711);p.setStyle(Paint.Style.STROKE);
+         p.setStrokeWidth(upper?2.1f:3.1f);p.setStrokeCap(Paint.Cap.ROUND);
+         c.drawPath(ridge,p);
+         // Thin wet specular reflection running along the leading edge.
+         Path shine=new Path();
+         shine.moveTo(rootX+side*5f,rootY-thick*.45f);
+         shine.cubicTo(bendX,bendY-5f,
+              tipX-side*19f,tipY-(upper?13f:17f),tipX-side*4f,tipY-2f);
+         color(0xfff45c7a);p.setStrokeWidth(upper?.95f:1.3f);
+         c.drawPath(shine,p);
+         // Forked veins branch toward the extremity.
+         for(int k=1;k<=3;k++){
+            float u=k*.22f;
+            float ax=rootX+(bendX-rootX)*u+side*13f*u;
+            float ay=rootY+(bendY-rootY)*u+2f;
+            Path vein=new Path();
+            vein.moveTo(ax,ay);
+            vein.quadTo(ax+side*6,ay+3f,ax+side*(11f+k*2),ay+thick*(k%2==0?1f:-.5f));
+            color(0xffd9344e);p.setStrokeWidth(.65f);c.drawPath(vein,p);
+         }
+         p.setStyle(Paint.Style.FILL);
+      }
+      c.restore();
+   }
    @Override protected void onDraw(Canvas canvas){
       super.onDraw(canvas);
       float density=getResources().getDisplayMetrics().density;
@@ -158,7 +227,12 @@ public class IslandService extends Service{
       long now=System.currentTimeMillis();
       boolean fresh=now<msgUntil;
 
-      // Keep the black cutout perfectly crisp, without ornamental tentacles.
+      // In idle mode kagune bloom around the compact island; opening retracts them.
+      float kaguneStrength=1f-Math.max(0f,Math.min(1f,t/.34f));
+      kaguneStrength=kaguneStrength*kaguneStrength*(3f-2f*kaguneStrength);
+      drawKagune(canvas,center,top,now,kaguneStrength);
+      // The pill sits above the organic shapes, making their roots look embedded.
+      
       color(0xff050507);
       canvas.drawRoundRect(left,top,left+width,top+height,radius,radius,p);
       color(0xff20141b);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.55f);
