@@ -6,7 +6,8 @@ public class MainActivity extends Activity {
  button("1. Разрешить поверх приложений",()->startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName()))));
  button("2. Доступ к уведомлениям и музыке",()->startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")));
  button("3. Разрешить распознавание игр",()->startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
- button("4. Запустить остров",()->{if(!Settings.canDrawOverlays(this)){Toast.makeText(this,"Сначала разреши наложение",1).show();return;}startForegroundService(new Intent(this,IslandService.class));Toast.makeText(this,"Остров включён",0).show();});
+ button("4. Остров поверх камеры (Спецвозможности)",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+ button("5. Запустить остров",()->{if(!Settings.canDrawOverlays(this)){Toast.makeText(this,"Сначала разреши наложение",1).show();return;}startForegroundService(new Intent(this,IslandService.class));Toast.makeText(this,"Остров включён",0).show();});
  button("Остановить остров",()->stopService(new Intent(this,IslandService.class)));
  setContentView(layout); }
 }
