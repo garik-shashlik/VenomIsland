@@ -142,25 +142,25 @@ public class IslandService extends Service{
          float side=i<2?-1f:1f;
          boolean upper=(i%2==0);
          float phase=i*1.63f;
-         float slither=(float)Math.sin(sec*(upper?1.38f:1.04f)+phase);
-         float slow=(float)Math.sin(sec*.54f+phase*.78f);
+         float slither=(float)Math.sin(sec*(upper?2.1f:1.75f)+phase);
+         float slow=(float)Math.sin(sec*.82f+phase*.78f);
          float rootX=cx+side*(upper?29f:39f);
          float rootY=midY+(upper?-2f:8f);
-         float reach=(upper?73f:91f)*(.93f+.07f*slow);
-         float tipX=rootX+side*(reach+5.0f*slither);
-         float tipY=rootY+(upper?26f:58f)+6.5f*(float)Math.sin(sec*1.2f+phase);
-         float bendX=rootX+side*(upper?28f:34f);
-         float bendY=rootY+(upper?-7f:21f)+3.5f*slither;
-         float thick=upper?7.2f:9.6f;
+         float reach=(upper?34f:43f)*(.94f+.06f*slow);
+         float tipX=rootX+side*(reach+5.5f*slither);
+         float tipY=rootY+(upper?13f:28f)+8.0f*(float)Math.sin(sec*1.85f+phase);
+         float bendX=rootX+side*(upper?13f:18f)+side*3f*(float)Math.sin(sec*1.4f+phase);
+         float bendY=rootY+(upper?-4f:11f)+6f*slither;
+         float thick=upper?5.7f:7.8f;
          // An asymmetric fleshy teardrop, not a constant-width stroke.
          Path flesh=new Path();
          flesh.moveTo(rootX,rootY-thick*.7f);
-         flesh.cubicTo(bendX, bendY-10f,
-               tipX-side*20f,tipY-(upper?17f:20f),tipX,tipY);
+         flesh.cubicTo(bendX, bendY-7f,
+               tipX-side*10f,tipY-(upper?10f:12f),tipX,tipY);
          flesh.cubicTo(tipX-side*4f,tipY+2.5f,
-               tipX-side*15f,tipY+(upper?7f:12f),
-               bendX+side*7f,bendY+thick);
-         flesh.cubicTo(rootX+side*12f,rootY+thick*1.25f,
+               tipX-side*8f,tipY+(upper?5f:8f),
+               bendX+side*4f,bendY+thick);
+         flesh.cubicTo(rootX+side*6f,rootY+thick*1.25f,
                rootX+side*3f,rootY+thick*.6f,rootX,rootY-thick*.7f);
          flesh.close();
          color(0xff571323);
@@ -173,7 +173,7 @@ public class IslandService extends Service{
          Path ridge=new Path();
          ridge.moveTo(rootX,rootY+thick*.3f);
          ridge.cubicTo(bendX+side*4f,bendY+thick*.7f,
-             tipX-side*19f,tipY+7f,tipX,tipY);
+             tipX-side*10f,tipY+4f,tipX,tipY);
          color(0xff230711);p.setStyle(Paint.Style.STROKE);
          p.setStrokeWidth(upper?2.1f:3.1f);p.setStrokeCap(Paint.Cap.ROUND);
          c.drawPath(ridge,p);
@@ -181,7 +181,7 @@ public class IslandService extends Service{
          Path shine=new Path();
          shine.moveTo(rootX+side*5f,rootY-thick*.45f);
          shine.cubicTo(bendX,bendY-5f,
-              tipX-side*19f,tipY-(upper?13f:17f),tipX-side*4f,tipY-2f);
+              tipX-side*10f,tipY-(upper?8f:10f),tipX-side*2f,tipY-1f);
          color(0xfff45c7a);p.setStrokeWidth(upper?.95f:1.3f);
          c.drawPath(shine,p);
          // Forked veins branch toward the extremity.
