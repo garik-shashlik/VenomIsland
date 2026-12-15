@@ -99,7 +99,7 @@ public class IslandService extends Service{
         float fade=Math.min(1,(t-.68f)/.32f);
         canvas.saveLayerAlpha(left,top,left+iw,top+ih,(int)(255*fade));
         boolean fresh=now<msgUntil;
-        String mode=fresh?msgApp+" · только что":playing?"NOW PLAYING":now<chargeUntil?"CHARGING":"SYMBIOTE CORE";
+        String mode=fresh?msgApp:playing?"NOW PLAYING":now<chargeUntil?"CHARGING":"SYMBIOTE CORE";
         text(canvas,shorten(mode,34),left+18,top+24,11,0xfffa4248);
         if(fresh){
            text(canvas,shorten(msgSender,30),left+18,top+52,15,0xffffffff);
