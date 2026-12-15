@@ -63,9 +63,9 @@ public class MediaListener extends NotificationListenerService {
         }
         // Never remove a message from Android unless its readable contents are available.
         if(body.isEmpty() || sender.isEmpty()) return;
-        // Don't erase TikTok activity notifications: the user may want to revisit them.
         boolean shown=IslandService.showMessage(appLabel(sbn.getPackageName()),sender,body);
-        if(shown && !tiktok) {
+        // TikTok follows the same interception path as Telegram: cancel only after display.
+        if(shown) {
             try { cancelNotification(sbn.getKey()); }
             catch(SecurityException ignoredException) { }
         }
