@@ -13,7 +13,7 @@ public class IslandService extends Service{
  Notification.Builder nb=new Notification.Builder(this,"venom").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("Venom Island работает").setContentText("Нажмите для настроек").setOngoing(true).setContentIntent(PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
  if(Build.VERSION.SDK_INT>=34)startForeground(9,nb.build(),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);else startForeground(9,nb.build());
  wm=(WindowManager)getSystemService(WINDOW_SERVICE);island=new Island(this);
- lp=new WindowManager.LayoutParams(dp(124),dp(45),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);lp.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;lp.y=dp(3);wm.addView(island,lp);
+ lp=new WindowManager.LayoutParams(dp(124),dp(45),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,PixelFormat.TRANSLUCENT);lp.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;lp.y=0;lp.dimAmount=0f;if(Build.VERSION.SDK_INT>=28)lp.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;wm.addView(island,lp);
  battery=new BroadcastReceiver(){boolean initialized=false;public void onReceive(Context c,Intent intent){int state=intent.getIntExtra(BatteryManager.EXTRA_STATUS,-1);boolean next=state==BatteryManager.BATTERY_STATUS_CHARGING||state==BatteryManager.BATTERY_STATUS_FULL;level=intent.getIntExtra(BatteryManager.EXTRA_LEVEL,0);if(initialized&&next&&!charging){chargeUntil=System.currentTimeMillis()+3300;openFor(3300);}charging=next;initialized=true;island.invalidate();}};
  registerReceiver(battery,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));ui.post(tick);
  }
@@ -32,12 +32,12 @@ public class IslandService extends Service{
  public void onDestroy(){ui.removeCallbacksAndMessages(null);if(battery!=null)unregisterReceiver(battery);if(island!=null&&wm!=null)wm.removeView(island);current=null;super.onDestroy();}
  public IBinder onBind(Intent i){return null;}
  class Island extends View{
- Paint p=new Paint(3);long start=System.currentTimeMillis();float downY;boolean lastExpanded=false;Island(Context c){super(c);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+ Paint p=new Paint(3);long start=System.currentTimeMillis();float downY;boolean lastExpanded=false;Island(Context c){super(c);setBackgroundColor(Color.TRANSPARENT);setLayerType(View.LAYER_TYPE_HARDWARE,null);}
  void fill(Canvas c,int color){p.setColor(color);p.setStyle(Paint.Style.FILL);p.setShader(null);}
  void text(Canvas c,String s,float x,float y,float size,int color){fill(c,color);p.setTextSize(size);p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));c.drawText(s,x,y,p);}
  protected void onDraw(Canvas canvas){super.onDraw(canvas);float sc=getResources().getDisplayMetrics().density;canvas.save();canvas.scale(sc,sc);float w=getWidth()/sc;float h=getHeight()/sc;float cx=w/2;long now=System.currentTimeMillis();float pulse=(float)Math.sin(now/290.0);
- float iw=expanded?Math.min(310,w-10):112,ih=expanded?136:35;float left=cx-iw/2,top=3;
- fill(canvas,0xff020204);p.setShadowLayer(13,0,6,0xa0000000);canvas.drawRoundRect(left,top,left+iw,top+ih,expanded?29:19,expanded?29:19,p);p.clearShadowLayer();
+ float iw=expanded?Math.min(310,w-10):112,ih=expanded?136:35;float left=cx-iw/2,top=0;
+ fill(canvas,0xff020204);p.clearShadowLayer();canvas.drawRoundRect(left,top,left+iw,top+ih,expanded?29:19,expanded?29:19,p);
  fill(canvas,0xffbd252a);canvas.drawCircle(cx+(expanded?iw/2-24:34),top+17,expanded?2.8f:2.5f+pulse*.5f,p);
  if(expanded){
   float t=(now-start)/190f;fill(canvas,0xff17171b);p.setStrokeWidth(1.3f);p.setStyle(Paint.Style.STROKE);
