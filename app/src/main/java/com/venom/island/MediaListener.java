@@ -44,11 +44,11 @@ public class MediaListener extends NotificationListenerService {
 
         if(body.isEmpty() && b.getParcelableArray(Notification.EXTRA_MESSAGES)!=null) {
             try {
-                android.app.Notification.MessagingStyle.Message[] messages =
+                java.util.List<android.app.Notification.MessagingStyle.Message> messages =
                         android.app.Notification.MessagingStyle.Message.getMessagesFromBundleArray(
                         b.getParcelableArray(Notification.EXTRA_MESSAGES));
-                if(messages!=null && messages.length>0){
-                    android.app.Notification.MessagingStyle.Message last=messages[messages.length-1];
+                if(messages!=null && !messages.isEmpty()){
+                    android.app.Notification.MessagingStyle.Message last=messages.get(messages.size()-1);
                     body=clean(last.getText());
                     if(sender.isEmpty() && last.getSender()!=null) sender=clean(last.getSender());
                 }
