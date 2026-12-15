@@ -3,6 +3,8 @@ package com.venom.island;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -19,7 +21,18 @@ public class MainActivity extends Activity {
     private void button(String text,Runnable action) {
         Button b=new Button(this);
         b.setText(text);
-        layout.addView(b);
+        b.setAllCaps(false);
+        b.setTextColor(0xfff4e9ec);
+        b.setTextSize(14);
+        b.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+        GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0xff24181e,0xff100c10});
+        bg.setCornerRadius(15*getResources().getDisplayMetrics().density);
+        bg.setStroke(Math.max(1,(int)getResources().getDisplayMetrics().density),0xff8a253e);
+        b.setBackground(bg);
+        LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);
+        bp.setMargins(0,7,0,7);
+        layout.addView(b,bp);
         b.setOnClickListener(v->action.run());
     }
 
@@ -27,7 +40,7 @@ public class MainActivity extends Activity {
         TextView t=new TextView(this);
         t.setText(caption);
         t.setTextSize(size);
-        t.setTextColor(Color.WHITE);
+        t.setTextColor(0xfff5e5e9);
         t.setGravity(Gravity.CENTER_HORIZONTAL);
         t.setPadding(0,12,0,6);
         layout.addView(t);
@@ -49,10 +62,14 @@ public class MainActivity extends Activity {
         layout=new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(28,38,28,28);
-        layout.setBackgroundColor(0xff141416);
+        layout.setBackgroundColor(0xff0a080c);
 
-        label("VENOM ISLAND",26);
-        label("Настрой положение острова относительно камеры",14);
+        TextView header=label("G H O U L  I S L A N D",25);
+        header.setTextColor(0xffe53656);
+        header.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
+        label("赫子  •  KAGUNE INTERFACE",12).setTextColor(0xff88818a);
+        label("ТВОЙ ГУЛЬ НАД КАМЕРОЙ",14);
+        label("ВЫСОТА ОСТРОВА",17).setTextColor(0xffe53656);
 
         int saved=getSharedPreferences("venom_settings",MODE_PRIVATE).getInt("height_dp",0);
         TextView amount=label("",16);
@@ -60,6 +77,8 @@ public class MainActivity extends Activity {
         height.setMax(240);
         height.setProgress(Math.max(0,Math.min(240,saved+120)));
         height.setContentDescription("Высота острова — выше или ниже");
+        height.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffe53656));
+        height.setThumbTintList(android.content.res.ColorStateList.valueOf(0xfff34868));
         layout.addView(height);
         LinearLayout marks=new LinearLayout(this);
         marks.setOrientation(LinearLayout.HORIZONTAL);
@@ -85,13 +104,15 @@ public class MainActivity extends Activity {
         });
         button("Сбросить высоту",()->{height.setProgress(120);saveHeight(0);});
 
-        label("Размер острова",17);
+        label("РАЗМЕР КАГУНЕ",17).setTextColor(0xffe53656);
         int currentSize=getSharedPreferences("venom_settings",MODE_PRIVATE).getInt("size_percent",100);
         TextView sizeValue=label(currentSize+"%",16);
         final SeekBar size=new SeekBar(this);
         size.setMax(60); // 65% — 125%
         size.setProgress(Math.max(0,Math.min(60,currentSize-65)));
         size.setContentDescription("Размер острова в процентах");
+        size.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffe53656));
+        size.setThumbTintList(android.content.res.ColorStateList.valueOf(0xfff34868));
         layout.addView(size);
         LinearLayout sizes=new LinearLayout(this);
         sizes.setOrientation(LinearLayout.HORIZONTAL);
@@ -112,6 +133,7 @@ public class MainActivity extends Activity {
         button("Сбросить размер (100%)",()->{size.setProgress(35);saveSize(100);});
 
 
+        label("РАЗРЕШЕНИЯ",17).setTextColor(0xffe53656);
         button("1. Разрешить поверх приложений",()->startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName()))));
         button("2. Доступ к уведомлениям и музыке",()->startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")));
         button("3. Распознавание игр",()->startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
@@ -122,7 +144,7 @@ public class MainActivity extends Activity {
                 return;
             }
             startForegroundService(new Intent(this,IslandService.class));
-            Toast.makeText(this,"Остров включён",Toast.LENGTH_SHORT).show();
+            Toast.makeText(this,"GhoulIsland пробуждён",Toast.LENGTH_SHORT).show();
         });
         button("Остановить остров",()->stopService(new Intent(this,IslandService.class)));
 
