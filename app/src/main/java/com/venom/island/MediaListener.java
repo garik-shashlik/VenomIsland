@@ -19,7 +19,7 @@ public class MediaListener extends NotificationListenerService {
         int ignored = Notification.FLAG_ONGOING_EVENT
                     | Notification.FLAG_NO_CLEAR | Notification.FLAG_GROUP_SUMMARY;
         if ((n.flags & ignored) != 0) return;
-        if (Build.VERSION.SDK_INT >= 34 && !n.isClearable()) return;
+        if (!sbn.isClearable()) return;
 
         // Only normal user messages: keep call alerts, alarms, security and system events untouched.
         String category = n.category;
