@@ -131,150 +131,126 @@ public class IslandService extends Service{
    String shorten(String s,int max){if(s==null)return "";return s.length()>max?s.substring(0,max-1)+"…":s;}
    @Override protected void onDraw(Canvas canvas){
       super.onDraw(canvas);
-      float sc=getResources().getDisplayMetrics().density;
-      canvas.save();canvas.scale(sc,sc);
-      float w=getWidth()/sc,center=w/2f;
-      // Scale only rendered island, not the invisible tap target.
-      canvas.scale(islandScale(),islandScale(),center,20f);
-      long ns=System.nanoTime();
-      float dt=Math.min(.045f,Math.max(.001f,(ns-lastFrame)/1000000000f));
-      lastFrame=ns;
+      float density=getResources().getDisplayMetrics().density;
+      canvas.save();
+      canvas.scale(density,density);
+      float center=getWidth()/density/2f;
+      canvas.scale(islandScale(),islandScale(),center,16f);
+      long frame=System.nanoTime();
+      float dt=Math.min(.033f,Math.max(.001f,(frame-lastFrame)*1e-9f));
+      lastFrame=frame;
+
+      // Crisp two-stage expansion: width leads, height follows.
+      // Damp the spring to prevent wobbling and rubbery overshoot.
       float target=expanded?1f:0f;
-      // Critically damped-ish physics with controlled overshoot.
-      velocity+=(target-morph)*180f*dt;
-      velocity*=Math.exp(-18f*dt);
+      velocity+=(target-morph)*225f*dt;
+      velocity*=(float)Math.exp(-23f*dt);
       morph+=velocity*dt;
-      if(Math.abs(target-morph)<.002f&&Math.abs(velocity)<.02f){morph=target;velocity=0;}
-      float t=Math.max(0,Math.min(1,morph));
-      float eased=t*t*(3-2*t);
-      float iw=mix(92,310,eased),ih=mix(31,139,eased);
-      float top=mix(15,9,eased),left=center-iw/2;
+      if(Math.abs(target-morph)<.001f&&Math.abs(velocity)<.012f){morph=target;velocity=0;}
+      float t=Math.max(0f,Math.min(1f,morph));
+      float horizontal=t*t*(3f-2f*t);
+      float vertical=Math.max(0f,Math.min(1f,(t-.19f)/.81f));
+      vertical=vertical*vertical*(3f-2f*vertical);
+      float width=mix(92f,299f,horizontal);
+      float height=mix(29f,124f,vertical);
+      float top=mix(10f,7f,vertical),left=center-width/2f;
+      float radius=mix(15f,25f,vertical);
       long now=System.currentTimeMillis();
-      float beat=(float)Math.sin(now/260.0);
-      // Organic silhouette: six curved side lobes retract into the smooth pill.
-      float wobble=(float)Math.sin(now/115.0)*Math.min(.6f,t*(1-t)*2.8f);
-      Path blob=new Path();
-      float rad=mix(16,28,eased);
-      blob.moveTo(left+rad,top);
-      blob.cubicTo(left+iw*.37f,top-1.6f*t,left+iw*.63f,top+1.6f*t,left+iw-rad,top);
-      blob.cubicTo(left+iw-rad*.35f,top,left+iw,top+rad*.35f,left+iw,top+rad);
-      blob.cubicTo(left+iw+6*t*(1-t),top+ih*.34f+wobble,left+iw-3*t*(1-t),top+ih*.68f-wobble,left+iw,top+ih-rad);
-      blob.quadTo(left+iw,top+ih,left+iw-rad,top+ih);
-      blob.cubicTo(left+iw*.67f,top+ih+4*t*(1-t),left+iw*.35f,top+ih-4*t*(1-t),left+rad,top+ih);
-      blob.quadTo(left,top+ih,left,top+ih-rad);
-      blob.cubicTo(left-5*t*(1-t),top+ih*.65f,left+6*t*(1-t),top+ih*.32f,left,top+rad);
-      blob.quadTo(left,top,left+rad,top);
-      blob.close();
-      // Veins of a crimson kagune appear while the ghoul unfolds.
-      if(t>.02f&&t<.96f){
-        float open=(float)Math.sin(Math.PI*Math.min(1f,Math.max(0f,t)));
-        for(int k=0;k<4;k++){
-          float side=k<2?-1f:1f;
-          float shift=(k%2==0?-.3f:.3f)*ih;
-          float rootX=center+side*(iw*.35f);
-          float rootY=top+ih*.5f+shift;
-          float tipX=rootX+side*(12f+22f*open);
-          float tipY=rootY+(k%2==0?-1f:1f)*(9f+12f*open);
-          Path kagune=new Path();
-          kagune.moveTo(rootX,rootY);
-          kagune.cubicTo(rootX+side*9f,rootY-12f*open,
-              tipX-side*7f,tipY+13f*open,tipX,tipY);
-          color(0xffd91639);p.setStyle(Paint.Style.STROKE);
-          p.setStrokeWidth(1.7f+1.6f*open);p.setStrokeCap(Paint.Cap.ROUND);
-          canvas.drawPath(kagune,p);p.setStyle(Paint.Style.FILL);
+      boolean fresh=now<msgUntil;
+
+      // Keep the black cutout perfectly crisp, without ornamental tentacles.
+      color(0xff050507);
+      canvas.drawRoundRect(left,top,left+width,top+height,radius,radius,p);
+      color(0xff20141b);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.55f);
+      canvas.drawRoundRect(left+.45f,top+.45f,left+width-.45f,top+height-.45f,radius,radius,p);
+      p.setStyle(Paint.Style.FILL);
+
+      if(t<.68f){
+        float opacity=Math.max(0f,1f-t/.68f);
+        canvas.saveLayerAlpha(left,top,left+width,top+height,(int)(255*opacity));
+        float irisX=center+21f, irisY=top+height*.5f;
+        color(0xff9d1834);canvas.drawCircle(irisX,irisY,4.7f,p);
+        color(0xfffa294e);canvas.drawCircle(irisX,irisY,3f,p);
+        color(0xff110307);canvas.drawCircle(irisX,irisY,1.25f,p);
+        if(playing){
+           for(int i=0;i<4;i++){
+              float amp=3f+6f*(float)Math.abs(Math.sin(now/190f+i*1.35f));
+              float x=center-23+i*6f;
+              color(0xffd52b48);p.setStrokeWidth(1.7f);p.setStrokeCap(Paint.Cap.ROUND);
+              canvas.drawLine(x,irisY-amp*.5f,x,irisY+amp*.5f,p);
+           }
+        }else{
+           // Ghoul eye motif only: no perpetual elaborate particle animation.
+           color(0xff5d1d2b);canvas.drawRoundRect(center-22,irisY-1f,center-5,irisY+1f,2,2,p);
         }
-      }
-      color(0xff080609);canvas.drawPath(blob,p);
-      color(0xff5d1b2c);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.8f);
-      canvas.drawPath(blob,p);p.setStyle(Paint.Style.FILL);
-
-      if(t>.06f&&t<.98f){
-        float growth=(float)Math.sin(t*Math.PI);
-        color(0xff050507);p.setStrokeWidth(2.4f*growth);p.setStrokeCap(Paint.Cap.ROUND);
-        for(int i=0;i<5;i++){
-          float theta=(float)(i*2*Math.PI/5+now/500.0);
-          float ax=center+(float)Math.cos(theta)*iw*.43f;
-          float ay=top+ih/2+(float)Math.sin(theta)*ih*.42f;
-          float len=13*growth*(.6f+.4f*(float)Math.sin(now/250.0+i));
-          canvas.drawLine(ax,ay,ax+(float)Math.cos(theta)*len,ay+(float)Math.sin(theta)*len,p);
-        }
-      }
-      float coreX=center+mix(23,iw/2-23,eased);
-      float coreY=top+mix(15,19,eased);
-      // Kakugan-inspired red iris: a thin white glint around a crimson pupil.
-      color(0xffefeff3);canvas.drawCircle(coreX,coreY,4.0f+.35f*beat,p);
-      color(0xffe62244);canvas.drawCircle(coreX,coreY,3.0f+.5f*beat,p);
-      color(0xff280609);canvas.drawCircle(coreX,coreY,1.3f,p);
-
-      // The reference video's idle micro-island breathes with live red waveform strokes.
-      if(t<.5f&&playing){
-         float opacity=1f-Math.min(1f,t*2f);
-         for(int i=0;i<5;i++){
-           float wave=(float)Math.abs(Math.sin(now/175f+i*.79f));
-           float x=center+19+i*4.4f;
-           float h=(3.5f+9f*wave)*opacity;
-           color(0xfffb345b);p.setStrokeWidth(2.15f);p.setStrokeCap(Paint.Cap.ROUND);
-           canvas.drawLine(x,top+ih/2-h/2,x,top+ih/2+h/2,p);
-         }
+        canvas.restore();
       }
 
-      if(t>.58f){
-        float fade=Math.min(1f,(t-.58f)/.35f);
-        canvas.saveLayerAlpha(left,top,left+iw,top+ih,(int)(255*fade));
-        boolean fresh=now<msgUntil;
+      if(t>.42f){
+        // Contents fade in after the expanding shell has enough room.
+        float opacity=Math.max(0f,Math.min(1f,(t-.42f)/.43f));
+        canvas.saveLayerAlpha(left,top,left+width,top+height,(int)(255*opacity));
         if(fresh){
-          text(canvas,shorten(msgApp,34),left+17,top+25,11,0xfffc586b);
-          text(canvas,shorten(msgSender,30),left+17,top+52,15,0xffffffff);
-          String body=msgBody.replace((char)10,' ').replace((char)13,' ');
-          int split=Math.min(body.length(),33);
-          if(body.length()>33){int sp=body.lastIndexOf(' ',33);if(sp>15)split=sp;}
-          text(canvas,shorten(body.substring(0,split),33),left+17,top+76,12,0xffececf0);
-          if(split<body.length())text(canvas,shorten(body.substring(split).trim(),38),left+17,top+94,12,0xffadaeb8);
+          text(canvas,shorten(msgApp,27),left+17,top+22,11,0xffff4566);
+          text(canvas,shorten(msgSender,26),left+17,top+49,15,0xffffffff);
+          String message=msgBody.replace((char)10,' ').replace((char)13,' ');
+          int split=Math.min(message.length(),39);
+          if(split<message.length()){int space=message.lastIndexOf(' ',split);if(space>17)split=space;}
+          text(canvas,shorten(message.substring(0,split),40),left+17,top+72,11.8f,0xffe6e2e7);
+          if(split<message.length())
+              text(canvas,shorten(message.substring(split).trim(),42),left+17,top+88,11.8f,0xffada6b0);
         }else if(playing){
-          // Music card: album cover, bright track metadata, seek line and transport controls.
-          float ax=left+16,ay=top+20,as=49;
-          Path cover=new Path();
-          cover.addRoundRect(ax,ay,ax+as,ay+as,10,10,Path.Direction.CW);
-          canvas.save();canvas.clipPath(cover);
+          // Reference style: album art at left, text on right, thin scrubber and controls.
+          float ax=left+14f,ay=top+14f,sz=44f;
+          Path clip=new Path();
+          clip.addRoundRect(ax,ay,ax+sz,ay+sz,9f,9f,Path.Direction.CW);
+          canvas.save();canvas.clipPath(clip);
           if(albumArt!=null&&!albumArt.isRecycled()){
-             color(0xffffffff);
-             canvas.drawBitmap(albumArt,null,new RectF(ax,ay,ax+as,ay+as),p);
+              color(0xffffffff);
+              canvas.drawBitmap(albumArt,null,new RectF(ax,ay,ax+sz,ay+sz),p);
           }else{
-             color(0xff38141d);canvas.drawRect(ax,ay,ax+as,ay+as,p);
-             color(0xffb6203d);canvas.drawCircle(ax+as*.4f,ay+as*.52f,15,p);
-             color(0xfff3476b);canvas.drawCircle(ax+as*.57f,ay+as*.39f,10,p);
-             text(canvas,"眼",ax+13,ay+33,20,0xfff6d9df);
+              color(0xff310b19);canvas.drawRect(ax,ay,ax+sz,ay+sz,p);
+              color(0xffeb284a);canvas.drawCircle(ax+22,ay+22,15,p);
+              color(0xff080407);canvas.drawCircle(ax+22,ay+22,6,p);
           }
           canvas.restore();
-          text(canvas,shorten(song,27),left+77,top+39,14,0xffff3658);
-          text(canvas,shorten(artist,32),left+77,top+59,10,0xffc7c6ce);
+          text(canvas,shorten(song,29),left+69,top+29,13.2f,0xfff5eaf0);
+          text(canvas,shorten(artist,32),left+69,top+48,10f,0xffac99a4);
           float fraction=0f;
           if(mediaDuration>0){
-            float ms=mediaPosition+(android.os.SystemClock.elapsedRealtime()-mediaUpdateTime)*mediaSpeed;
-            fraction=Math.max(0,Math.min(1,ms/mediaDuration));
+              long elapsed=mediaUpdateTime>0?Math.max(0,android.os.SystemClock.elapsedRealtime()-mediaUpdateTime):0;
+              float played=mediaPosition+elapsed*mediaSpeed;
+              fraction=Math.max(0f,Math.min(1f,played/mediaDuration));
           }
-          float lineY=top+86;
-          color(0xff383842);canvas.drawRoundRect(left+20,lineY,left+iw-20,lineY+3,2,2,p);
-          color(0xffe32245);canvas.drawRoundRect(left+20,lineY,left+20+(iw-40)*fraction,lineY+3,2,2,p);
-          color(0xfff9c9d3);canvas.drawCircle(left+20+(iw-40)*fraction,lineY+1.5f,3.8f,p);
-          // Pressable transport targets aligned with the actual touch handler.
-          text(canvas,"◀◀",left+53,top+125,19,0xffe6d6df);
-          text(canvas,"Ⅱ",center-8,top+128,26,0xfffff7fa);
-          text(canvas,"▶▶",left+iw-92,top+125,19,0xffe6d6df);
+          float lineY=top+73;
+          color(0xff38323a);canvas.drawRoundRect(left+20,lineY,left+width-20,lineY+2.5f,2,2,p);
+          color(0xffdc3154);canvas.drawRoundRect(left+20,lineY,left+20+(width-40)*fraction,lineY+2.5f,2,2,p);
+          color(0xffffd6e0);canvas.drawCircle(left+20+(width-40)*fraction,lineY+1.25f,2.4f,p);
+          // Draw vector transport icons, not ambiguous Unicode glyphs.
+          float cy=top+99f;
+          color(0xfff7f4f6);
+          float prev=center-51f,next=center+51f;
+          p.setStrokeWidth(2f);p.setStrokeCap(Paint.Cap.ROUND);
+          canvas.drawLine(prev-8,cy-7,prev-8,cy+7,p);
+          Path a=new Path();a.moveTo(prev+5,cy-8);a.lineTo(prev-6,cy);a.lineTo(prev+5,cy+8);a.close();canvas.drawPath(a,p);
+          Path b=new Path();b.moveTo(next-5,cy-8);b.lineTo(next+6,cy);b.lineTo(next-5,cy+8);b.close();canvas.drawPath(b,p);
+          canvas.drawLine(next+8,cy-7,next+8,cy+7,p);
+          canvas.drawRoundRect(center-6,cy-9,center-2,cy+9,1,1,p);
+          canvas.drawRoundRect(center+2,cy-9,center+6,cy+9,1,1,p);
+          // The red kagune motif is a restrained two-pixel line, not a tentacle.
+          color(0xffbb2140);canvas.drawRoundRect(left+15,top+113,left+width-15,top+114,1,1,p);
         }else{
-          String mode=now<chargeUntil?"CHARGING":"ONE-EYED GHOUL";
-          text(canvas,mode,left+18,top+27,11,0xffff3658);
-          String headline=charging?"БАТАРЕЯ "+level+"%":"AWAKE";
-          text(canvas,shorten(headline,30),left+18,top+56,17,0xffffffff);
-          text(canvas,charging?"RC CELL SURGE":"GHOUL ISLAND",left+18,top+77,11,0xff9899a3);
-          color(0xff35353c);canvas.drawRoundRect(left+20,top+104,left+iw-20,top+108,3,3,p);
-          color(0xffe32245);canvas.drawRoundRect(left+20,top+104,left+20+(iw-40)*(charging?level/100f:.5f),top+108,3,3,p);
+          text(canvas,now<chargeUntil?"CHARGING":"GHOUL ISLAND",left+19,top+29,11,0xffe84362);
+          text(canvas,charging?"БАТАРЕЯ "+level+"%":"AWAKE",left+19,top+56,18,0xfff9f4f7);
+          text(canvas,charging?"RC CELL SURGE":"KAKUGAN ACTIVE",left+19,top+76,11,0xff998792);
+          color(0xff332a31);canvas.drawRoundRect(left+20,top+97,left+width-20,top+100,2,2,p);
+          color(0xffcf2047);canvas.drawRoundRect(left+20,top+97,left+20+(width-40)*(charging?level/100f:.5f),top+100,2,2,p);
         }
         canvas.restore();
       }
       canvas.restore();
       if(Math.abs(morph-target)>.002f||expanded||playing||charging)postInvalidateDelayed(16);
-      else postInvalidateDelayed(110);
+      else postInvalidateDelayed(95);
    }
    @Override public boolean onTouchEvent(MotionEvent e){
       if(e.getAction()==MotionEvent.ACTION_DOWN){downY=e.getY();return true;}
