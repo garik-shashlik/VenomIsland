@@ -184,37 +184,69 @@ public class IslandService extends Service{
       float coreY=top+mix(15,19,eased);
       color(0xfff23e45);canvas.drawCircle(coreX,coreY,2.1f+.5f*beat,p);
 
-      if(t>.68f){
-        float fade=Math.min(1,(t-.68f)/.32f);
+      // The reference video's idle micro-island breathes with live red waveform strokes.
+      if(t<.5f&&playing){
+         float opacity=1f-Math.min(1f,t*2f);
+         for(int i=0;i<5;i++){
+           float wave=(float)Math.abs(Math.sin(now/175f+i*.79f));
+           float x=center+19+i*4.4f;
+           float h=(3.5f+9f*wave)*opacity;
+           color(0xfff04b65);p.setStrokeWidth(2.15f);p.setStrokeCap(Paint.Cap.ROUND);
+           canvas.drawLine(x,top+ih/2-h/2,x,top+ih/2+h/2,p);
+         }
+      }
+
+      if(t>.58f){
+        float fade=Math.min(1f,(t-.58f)/.35f);
         canvas.saveLayerAlpha(left,top,left+iw,top+ih,(int)(255*fade));
         boolean fresh=now<msgUntil;
-        String mode=fresh?msgApp:playing?"NOW PLAYING":now<chargeUntil?"CHARGING":"SYMBIOTE CORE";
-        text(canvas,shorten(mode,34),left+18,top+24,11,0xfffa4248);
         if(fresh){
-           text(canvas,shorten(msgSender,30),left+18,top+52,15,0xffffffff);
-           // Render the actual message, splitting into readable two lines if long.
-           String body=msgBody.replace((char)10,' ').replace((char)13,' ');
-           int split=Math.min(body.length(),33);
-           if(body.length()>33){
-               int sp=body.lastIndexOf(' ',33);
-               if(sp>15)split=sp;
-           }
-           text(canvas,shorten(body.substring(0,split),33),left+18,top+74,12,0xffdedee5);
-           if(split<body.length())text(canvas,shorten(body.substring(split).trim(),37),left+18,top+91,12,0xffbebec8);
-           text(canvas,"НОВОЕ СООБЩЕНИЕ",left+18,top+120,10,0xfffa4248);
-        } else {
-           String headline=playing?song:charging?"БАТАРЕЯ "+level+"%":"AWAKE";
-           text(canvas,shorten(headline,29),left+18,top+54,15,0xffffffff);
-           String sub=playing?artist:charging?"ENERGY FLOW":"VENOM ISLAND · 01";
-           text(canvas,shorten(sub,34),left+18,top+74,11,0xff9999a2);
-        }
-        if(!fresh&&playing){
-           text(canvas,"◀◀",left+46,top+112,15,-1);
-           text(canvas,"Ⅱ",center-6,top+112,22,-1);
-           text(canvas,"▶▶",left+iw-77,top+112,15,-1);
-        }else if(!fresh){
-           color(0xff34343b);canvas.drawRoundRect(left+20,top+105,left+iw-20,top+108,3,3,p);
-           color(0xfffa4147);canvas.drawRoundRect(left+20,top+105,left+20+(iw-40)*(charging?level/100f:.5f),top+108,3,3,p);
+          text(canvas,shorten(msgApp,34),left+17,top+25,11,0xfffc586b);
+          text(canvas,shorten(msgSender,30),left+17,top+52,15,0xffffffff);
+          String body=msgBody.replace((char)10,' ').replace((char)13,' ');
+          int split=Math.min(body.length(),33);
+          if(body.length()>33){int sp=body.lastIndexOf(' ',33);if(sp>15)split=sp;}
+          text(canvas,shorten(body.substring(0,split),33),left+17,top+76,12,0xffececf0);
+          if(split<body.length())text(canvas,shorten(body.substring(split).trim(),38),left+17,top+94,12,0xffadaeb8);
+        }else if(playing){
+          // Music card: album cover, bright track metadata, seek line and transport controls.
+          float ax=left+16,ay=top+20,as=49;
+          Path cover=new Path();
+          cover.addRoundRect(ax,ay,ax+as,ay+as,10,10,Path.Direction.CW);
+          canvas.save();canvas.clipPath(cover);
+          if(albumArt!=null&&!albumArt.isRecycled()){
+             color(0xffffffff);
+             canvas.drawBitmap(albumArt,null,new RectF(ax,ay,ax+as,ay+as),p);
+          }else{
+             color(0xff38141d);canvas.drawRect(ax,ay,ax+as,ay+as,p);
+             color(0xffb6203d);canvas.drawCircle(ax+as*.4f,ay+as*.52f,15,p);
+             color(0xfff3476b);canvas.drawCircle(ax+as*.57f,ay+as*.39f,10,p);
+             text(canvas,"V",ax+17,ay+34,22,0xfff6d9df);
+          }
+          canvas.restore();
+          text(canvas,shorten(song,27),left+77,top+39,14,0xfffc596a);
+          text(canvas,shorten(artist,32),left+77,top+59,10,0xffc7c6ce);
+          float fraction=0f;
+          if(mediaDuration>0){
+            float ms=mediaPosition+(android.os.SystemClock.elapsedRealtime()-mediaUpdateTime)*mediaSpeed;
+            fraction=Math.max(0,Math.min(1,ms/mediaDuration));
+          }
+          float lineY=top+86;
+          color(0xff383842);canvas.drawRoundRect(left+20,lineY,left+iw-20,lineY+3,2,2,p);
+          color(0xffef4467);canvas.drawRoundRect(left+20,lineY,left+20+(iw-40)*fraction,lineY+3,2,2,p);
+          color(0xfff9c9d3);canvas.drawCircle(left+20+(iw-40)*fraction,lineY+1.5f,3.8f,p);
+          // Pressable transport targets aligned with the actual touch handler.
+          text(canvas,"◀◀",left+53,top+125,19,0xffe6d6df);
+          text(canvas,"Ⅱ",center-8,top+128,26,0xfffff7fa);
+          text(canvas,"▶▶",left+iw-92,top+125,19,0xffe6d6df);
+        }else{
+          String mode=now<chargeUntil?"CHARGING":"SYMBIOTE CORE";
+          text(canvas,mode,left+18,top+27,11,0xfffc596a);
+          String headline=charging?"БАТАРЕЯ "+level+"%":"AWAKE";
+          text(canvas,shorten(headline,30),left+18,top+56,17,0xffffffff);
+          text(canvas,charging?"ENERGY FLOW":"VENOM ISLAND",left+18,top+77,11,0xff9899a3);
+          color(0xff35353c);canvas.drawRoundRect(left+20,top+104,left+iw-20,top+108,3,3,p);
+          color(0xffec4865);canvas.drawRoundRect(left+20,top+104,left+20+(iw-40)*(charging?level/100f:.5f),top+108,3,3,p);
         }
         canvas.restore();
       }
