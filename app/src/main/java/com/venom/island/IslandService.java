@@ -230,7 +230,11 @@ public class IslandService extends Service{
       // In idle mode kagune bloom around the compact island; opening retracts them.
       float kaguneStrength=1f-Math.max(0f,Math.min(1f,t/.34f));
       kaguneStrength=kaguneStrength*kaguneStrength*(3f-2f*kaguneStrength);
+      // Keep wide tendrils inside the overlay even at 125% visual size.
+      canvas.save();
+      canvas.scale(Math.min(1f,.96f/islandScale()),Math.min(1f,.96f/islandScale()),center,16f);
       drawKagune(canvas,center,top,now,kaguneStrength);
+      canvas.restore();
       // The pill sits above the organic shapes, making their roots look embedded.
       
       color(0xff050507);
@@ -323,8 +327,8 @@ public class IslandService extends Service{
         canvas.restore();
       }
       canvas.restore();
-      if(Math.abs(morph-target)>.002f||expanded||playing||charging)postInvalidateDelayed(16);
-      else postInvalidateDelayed(95);
+      // The organic idle animation must not fall back to a choppy 10fps.
+      postInvalidateDelayed(Math.abs(morph-target)>.002f||expanded||playing?16:33);
    }
    @Override public boolean onTouchEvent(MotionEvent e){
       if(e.getAction()==MotionEvent.ACTION_DOWN){downY=e.getY();return true;}
