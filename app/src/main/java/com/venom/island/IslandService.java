@@ -7,6 +7,17 @@ public class IslandService extends Service{
  boolean expanded=false,charging=false,playing=false,wasPlaying=false,hidden=false;int level=0;String song="SYMBIOTE CORE",artist="TOUCH TO AWAKEN",msgApp="",msgSender="",msgBody="";long msgUntil=0,chargeUntil=0;
  int dp(float n){return Math.round(getResources().getDisplayMetrics().density*n);}
  int positionDp(){return getSharedPreferences("venom_settings",MODE_PRIVATE).getInt("height_dp",0);}
+ float islandScale(){int pct=getSharedPreferences("venom_settings",MODE_PRIVATE).getInt("size_percent",100);return Math.max(65,Math.min(125,pct))/100f;}
+ void applySizeSetting(){
+   if(lp==null||wm==null||island==null)return;
+   if(expanded){
+     float s=islandScale();
+     lp.width=dp(Math.max(325f,325f*s));
+     lp.height=dp(Math.max(174f,174f*s));
+     try{wm.updateViewLayout(island,lp);}catch(Exception ignored){}
+   }
+   island.invalidate();
+ }
  void applyHeightSetting(){
    if(lp==null||wm==null||island==null)return;
    // Normal overlay is anchored below the system bar; accessibility overlay uses display coordinates.
@@ -62,7 +73,7 @@ public class IslandService extends Service{
  }
 
  void openFor(long time){setExpanded(true);ui.removeCallbacks(collapse);ui.postDelayed(collapse,time);}
- void setExpanded(boolean value){expanded=value;if(lp==null)return;ui.removeCallbacks(collapse);if(value){lp.width=dp(325);lp.height=dp(174);wm.updateViewLayout(island,lp);}island.invalidate();if(!value)ui.postDelayed(()->{if(!expanded&&lp!=null){lp.width=dp(164);lp.height=dp(68);try{wm.updateViewLayout(island,lp);}catch(Exception ignored){}}},680);}
+ void setExpanded(boolean value){expanded=value;if(lp==null)return;ui.removeCallbacks(collapse);if(value){float s=islandScale();lp.width=dp(Math.max(325f,325f*s));lp.height=dp(Math.max(174f,174f*s));wm.updateViewLayout(island,lp);}island.invalidate();if(!value)ui.postDelayed(()->{if(!expanded&&lp!=null){lp.width=dp(164);lp.height=dp(68);try{wm.updateViewLayout(island,lp);}catch(Exception ignored){}}},680);}
  void media(String cmd){if(player==null)return;try{MediaController.TransportControls c=player.getTransportControls();if(cmd.equals("next"))c.skipToNext();else if(cmd.equals("prev"))c.skipToPrevious();else{PlaybackState p=player.getPlaybackState();if(p!=null&&p.getState()==PlaybackState.STATE_PLAYING)c.pause();else c.play();}}catch(Exception ignored){}refresh();}
  void refresh(){
  player=null;playing=false;String nextSong="SYMBIOTE CORE",nextArtist="TOUCH TO AWAKEN";
@@ -91,6 +102,8 @@ public class IslandService extends Service{
       float sc=getResources().getDisplayMetrics().density;
       canvas.save();canvas.scale(sc,sc);
       float w=getWidth()/sc,center=w/2f;
+      // Scale only rendered island, not the invisible tap target.
+      canvas.scale(islandScale(),islandScale(),center,20f);
       long ns=System.nanoTime();
       float dt=Math.min(.045f,Math.max(.001f,(ns-lastFrame)/1000000000f));
       lastFrame=ns;
