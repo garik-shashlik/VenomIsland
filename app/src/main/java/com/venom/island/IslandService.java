@@ -4,7 +4,7 @@ public class IslandService extends Service{
  static IslandService current; static void ping(){if(current!=null)current.ui.post(current::refresh);}
  static boolean showMessage(String app,String sender,String body){IslandService v=current;if(v==null||v.hidden||v.island==null||v.island.getVisibility()!=View.VISIBLE)return false;v.ui.post(()->{v.msgApp=app;v.msgSender=sender;v.msgBody=body;v.msgUntil=System.currentTimeMillis()+5500;v.openFor(5400);});return true;}
  final Handler ui=new Handler(Looper.getMainLooper()); WindowManager wm; WindowManager.LayoutParams lp; Island island; BroadcastReceiver battery; MediaController player;
- boolean expanded=false,charging=false,playing=false,wasPlaying=false,hidden=false;int level=0;String song="SYMBIOTE CORE",artist="TOUCH TO AWAKEN",msgApp="",msgSender="",msgBody="";long msgUntil=0,chargeUntil=0;
+ boolean expanded=false,charging=false,playing=false,wasPlaying=false,hidden=false;int level=0;String song="SYMBIOTE CORE",artist="TOUCH TO AWAKEN",msgApp="",msgSender="",msgBody="";long msgUntil=0,chargeUntil=0;android.graphics.Bitmap albumArt=null;long mediaDuration=0,mediaPosition=0,mediaUpdateTime=0;float mediaSpeed=1f;
  int dp(float n){return Math.round(getResources().getDisplayMetrics().density*n);}
  int positionDp(){return getSharedPreferences("venom_settings",MODE_PRIVATE).getInt("height_dp",0);}
  float islandScale(){int pct=getSharedPreferences("venom_settings",MODE_PRIVATE).getInt("size_percent",100);return Math.max(65,Math.min(125,pct))/100f;}
@@ -76,11 +76,43 @@ public class IslandService extends Service{
  void setExpanded(boolean value){expanded=value;if(lp==null)return;ui.removeCallbacks(collapse);if(value){float s=islandScale();lp.width=dp(Math.max(325f,325f*s));lp.height=dp(Math.max(174f,174f*s));wm.updateViewLayout(island,lp);}island.invalidate();if(!value)ui.postDelayed(()->{if(!expanded&&lp!=null){lp.width=dp(164);lp.height=dp(68);try{wm.updateViewLayout(island,lp);}catch(Exception ignored){}}},680);}
  void media(String cmd){if(player==null)return;try{MediaController.TransportControls c=player.getTransportControls();if(cmd.equals("next"))c.skipToNext();else if(cmd.equals("prev"))c.skipToPrevious();else{PlaybackState p=player.getPlaybackState();if(p!=null&&p.getState()==PlaybackState.STATE_PLAYING)c.pause();else c.play();}}catch(Exception ignored){}refresh();}
  void refresh(){
- player=null;playing=false;String nextSong="SYMBIOTE CORE",nextArtist="TOUCH TO AWAKEN";
- try{MediaSessionManager m=(MediaSessionManager)getSystemService(MEDIA_SESSION_SERVICE);for(MediaController c:m.getActiveSessions(new ComponentName(this,MediaListener.class))){PlaybackState s=c.getPlaybackState();if(s!=null&&s.getState()==PlaybackState.STATE_PLAYING){player=c;playing=true;MediaMetadata d=c.getMetadata();if(d!=null){String title=d.getString(MediaMetadata.METADATA_KEY_TITLE),a=d.getString(MediaMetadata.METADATA_KEY_ARTIST);if(title!=null)nextSong=title;if(a!=null)nextArtist=a;}break;}}}catch(Exception ignored){}
- song=nextSong;artist=nextArtist;if(playing&&!wasPlaying)openFor(3400);wasPlaying=playing;
- boolean game=isGame();if(game!=hidden){hidden=game;island.setVisibility(game?View.GONE:View.VISIBLE);if(game)setExpanded(false);}
- island.invalidate();
+  player=null;playing=false;
+  String nextSong="SYMBIOTE CORE",nextArtist="TOUCH TO AWAKEN";
+  android.graphics.Bitmap nextArt=null;
+  long nextDuration=0,nextPosition=0,nextUpdated=0;
+  float nextSpeed=1f;
+  try{
+    MediaSessionManager manager=(MediaSessionManager)getSystemService(MEDIA_SESSION_SERVICE);
+    for(MediaController controller:manager.getActiveSessions(new ComponentName(this,MediaListener.class))){
+      PlaybackState state=controller.getPlaybackState();
+      if(state!=null&&state.getState()==PlaybackState.STATE_PLAYING){
+        player=controller;
+        playing=true;
+        nextPosition=state.getPosition();
+        nextUpdated=state.getLastPositionUpdateTime();
+        nextSpeed=state.getPlaybackSpeed();
+        MediaMetadata meta=controller.getMetadata();
+        if(meta!=null){
+          String title=meta.getString(MediaMetadata.METADATA_KEY_TITLE);
+          String by=meta.getString(MediaMetadata.METADATA_KEY_ARTIST);
+          if(title!=null&&!title.isEmpty())nextSong=title;
+          if(by!=null&&!by.isEmpty())nextArtist=by;
+          nextDuration=meta.getLong(MediaMetadata.METADATA_KEY_DURATION);
+          nextArt=meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+          if(nextArt==null)nextArt=meta.getBitmap(MediaMetadata.METADATA_KEY_ART);
+          if(nextArt==null)nextArt=meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+        }
+        break;
+      }
+    }
+  }catch(Exception ignored){}
+  song=nextSong;artist=nextArtist;albumArt=nextArt;
+  mediaDuration=nextDuration;mediaPosition=nextPosition;mediaUpdateTime=nextUpdated;mediaSpeed=nextSpeed;
+  if(playing&&!wasPlaying)openFor(3600);
+  wasPlaying=playing;
+  boolean game=isGame();
+  if(game!=hidden){hidden=game;island.setVisibility(game?View.GONE:View.VISIBLE);if(game)setExpanded(false);}
+  island.invalidate();
  }
  boolean isGame(){try{AppOpsManager op=(AppOpsManager)getSystemService(APP_OPS_SERVICE);if(op.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,android.os.Process.myUid(),getPackageName())!=AppOpsManager.MODE_ALLOWED)return false;UsageStatsManager sm=(UsageStatsManager)getSystemService(USAGE_STATS_SERVICE);UsageEvents e=sm.queryEvents(System.currentTimeMillis()-10000,System.currentTimeMillis());UsageEvents.Event item=new UsageEvents.Event();String pkg=null;while(e.hasNextEvent()){e.getNextEvent(item);if(item.getEventType()==UsageEvents.Event.ACTIVITY_RESUMED)pkg=item.getPackageName();}if(pkg==null||pkg.equals(getPackageName()))return false;ApplicationInfo info=getPackageManager().getApplicationInfo(pkg,0);return info.category==ApplicationInfo.CATEGORY_GAME;}catch(Exception ignored){return false;}}
  public int onStartCommand(Intent i,int flags,int id){return START_STICKY;}
