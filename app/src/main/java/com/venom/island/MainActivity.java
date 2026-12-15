@@ -39,6 +39,11 @@ public class MainActivity extends Activity {
         if(IslandService.current!=null)IslandService.current.applyHeightSetting();
     }
 
+    private void saveSize(int percent) {
+        getSharedPreferences("venom_settings",MODE_PRIVATE).edit().putInt("size_percent",percent).apply();
+        if(IslandService.current!=null)IslandService.current.applySizeSetting();
+    }
+
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
         layout=new LinearLayout(this);
@@ -79,6 +84,33 @@ public class MainActivity extends Activity {
             @Override public void onStopTrackingTouch(SeekBar s){}
         });
         button("Сбросить высоту",()->{height.setProgress(120);saveHeight(0);});
+
+        label("Размер острова",17);
+        int currentSize=getSharedPreferences("venom_settings",MODE_PRIVATE).getInt("size_percent",100);
+        TextView sizeValue=label(currentSize+"%",16);
+        final SeekBar size=new SeekBar(this);
+        size.setMax(60); // 65% — 125%
+        size.setProgress(Math.max(0,Math.min(60,currentSize-65)));
+        size.setContentDescription("Размер острова в процентах");
+        layout.addView(size);
+        LinearLayout sizes=new LinearLayout(this);
+        sizes.setOrientation(LinearLayout.HORIZONTAL);
+        TextView small=new TextView(this);small.setText("Меньше 65%");small.setTextColor(0xfff04b55);
+        TextView large=new TextView(this);large.setText("125% Больше");large.setTextColor(0xfff04b55);
+        sizes.addView(small,new LinearLayout.LayoutParams(0,-2,1));
+        sizes.addView(large);
+        layout.addView(sizes);
+        size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            @Override public void onProgressChanged(SeekBar s,int progress,boolean user) {
+                int value=progress+65;
+                sizeValue.setText(value+"%");
+                if(user)saveSize(value);
+            }
+            @Override public void onStartTrackingTouch(SeekBar s){}
+            @Override public void onStopTrackingTouch(SeekBar s){}
+        });
+        button("Сбросить размер (100%)",()->{size.setProgress(35);saveSize(100);});
+
 
         button("1. Разрешить поверх приложений",()->startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName()))));
         button("2. Доступ к уведомлениям и музыке",()->startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")));
