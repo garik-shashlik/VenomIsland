@@ -129,7 +129,20 @@ public class IslandService extends Service{
    ValueAnimator transition;
    final PathInterpolator openCurve=new PathInterpolator(.20f,.65f,.24f,1f);
    final PathInterpolator closeCurve=new PathInterpolator(.45f,0f,.78f,.36f);
-   Island(Context context){super(context);setBackgroundColor(Color.TRANSPARENT);setLayerType(View.LAYER_TYPE_HARDWARE,null);}
+   Bitmap idleImage;
+   Island(Context context){
+      super(context);
+      setBackgroundColor(Color.TRANSPARENT);
+      setLayerType(View.LAYER_TYPE_HARDWARE,null);
+      try(java.io.InputStream input=context.getAssets().open("kaneki_idle.b64")){
+         java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+         byte[] block=new byte[4096];
+         int count;
+         while((count=input.read(block))!=-1)out.write(block,0,count);
+         byte[] jpeg=android.util.Base64.decode(out.toByteArray(),android.util.Base64.DEFAULT);
+         idleImage=BitmapFactory.decodeByteArray(jpeg,0,jpeg.length);
+      }catch(Exception ignored){}
+   }
    void animateTo(boolean show){
       if(transition!=null)transition.cancel();
       float end=show?1f:0f;
@@ -249,12 +262,40 @@ public class IslandService extends Service{
           canvas.drawRoundRect(center+2,cy-9,center+6,cy+9,1,1,p);
           // The red kagune motif is a restrained two-pixel line, not a tentacle.
           color(0xffbb2140);canvas.drawRoundRect(left+15,top+113,left+width-15,top+114,1,1,p);
-        }else{
-          text(canvas,now<chargeUntil?"CHARGING":"GHOUL ISLAND",left+19,top+29,11,0xffe84362);
-          text(canvas,charging?"БАТАРЕЯ "+level+"%":"AWAKE",left+19,top+56,18,0xfff9f4f7);
-          text(canvas,charging?"RC CELL SURGE":"KAKUGAN ACTIVE",left+19,top+76,11,0xff998792);
+        }else if(charging && now<chargeUntil){
+          // Charging is a transient event, NOT the default screen while plugged in.
+          text(canvas,"CHARGING",left+19,top+29,11,0xffe84362);
+          text(canvas,"БАТАРЕЯ "+level+"%",left+19,top+56,18,0xfff9f4f7);
+          text(canvas,"RC CELL SURGE",left+19,top+76,11,0xff998792);
           color(0xff332a31);canvas.drawRoundRect(left+20,top+97,left+width-20,top+100,2,2,p);
-          color(0xffcf2047);canvas.drawRoundRect(left+20,top+97,left+20+(width-40)*(charging?level/100f:.5f),top+100,2,2,p);
+          color(0xffcf2047);canvas.drawRoundRect(left+20,top+97,left+20+(width-40)*(level/100f),top+100,2,2,p);
+        }else{
+          // Idle card: the user's Kaneki artwork, softly darkened.
+          RectF frameRect=new RectF(left+4f,top+4f,left+width-4f,top+height-4f);
+          if(idleImage!=null&&!idleImage.isRecycled()){
+             canvas.save();
+             Path frameClip=new Path();
+             frameClip.addRoundRect(frameRect,22f,22f,Path.Direction.CW);
+             canvas.clipPath(frameClip);
+             float imageRatio=(float)idleImage.getWidth()/idleImage.getHeight();
+             float frameRatio=frameRect.width()/frameRect.height();
+             int sourceWidth=idleImage.getWidth(),sourceHeight=idleImage.getHeight();
+             Rect crop;
+             if(imageRatio>frameRatio){
+                int useWidth=Math.max(1,(int)(sourceHeight*frameRatio));
+                crop=new Rect((sourceWidth-useWidth)/2,0,(sourceWidth+useWidth)/2,sourceHeight);
+             }else{
+                int useHeight=Math.max(1,(int)(sourceWidth/frameRatio));
+                crop=new Rect(0,(sourceHeight-useHeight)/2,sourceWidth,(sourceHeight+useHeight)/2);
+             }
+             color(0xffffffff);p.setFilterBitmap(true);
+             canvas.drawBitmap(idleImage,crop,frameRect,p);
+             color(0x22000000);canvas.drawRect(frameRect,p);
+             canvas.restore();
+          }else{
+             // Graceful fallback if artwork is unavailable.
+             text(canvas,"GHOUL ISLAND",left+19,top+47,18,0xfff9f4f7);
+          }
         }
         canvas.restore();
       }
