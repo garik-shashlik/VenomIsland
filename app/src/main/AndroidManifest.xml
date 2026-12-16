@@ -11,7 +11,7 @@
   <service android:name=".IslandService" android:exported="false" android:foregroundServiceType="specialUse">
    <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Persistent user-controlled dynamic island status overlay"/>
   </service>
-  <service android:name=".MediaListener" android:exported="true" android:label="GhoulIsland notifications and music" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+  <service android:name=".MediaListener" android:exported="true" android:label="GhoulIsland — уведомления и музыка" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
    <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
   </service>
   <service android:name=".VenomAccessibility"

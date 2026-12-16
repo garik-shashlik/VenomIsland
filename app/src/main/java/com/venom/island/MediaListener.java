@@ -8,11 +8,16 @@ import android.service.notification.StatusBarNotification;
 
 /** GhoulIsland notification preview: messages and visible TikTok activity. */
 public class MediaListener extends NotificationListenerService {
-    @Override public void onListenerConnected() { IslandService.ping(); }
+    static boolean connected;
+
+    @Override public void onListenerConnected() {
+        connected = true;
+        if (IslandService.current != null) IslandService.current.listenerChanged(true);
+    }
 
     private String clean(CharSequence text) {
         if (text == null) return "";
-        return text.toString().replace('\n', ' ').replace('\r', ' ').trim();
+        return text.subSequence(0, Math.min(1024, text.length())).toString().replace('\n', ' ').replace('\r', ' ').trim();
     }
 
     private String appLabel(String pkg) {
@@ -27,7 +32,8 @@ public class MediaListener extends NotificationListenerService {
     }
 
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
-        if (sbn == null || sbn.getPackageName().equals(getPackageName())) return;
+        IslandService service = IslandService.current;
+        if (service == null || sbn == null || sbn.getPackageName().equals(getPackageName())) return;
         Notification n = sbn.getNotification();
         if (n == null || n.extras == null) return;
 
@@ -59,7 +65,6 @@ public class MediaListener extends NotificationListenerService {
             }
         }
         if(body.isEmpty())body=clean(b.getCharSequence(Notification.EXTRA_SUB_TEXT));
-        if(sender.isEmpty())sender=appLabel(pkg);
 
         if(body.isEmpty() && b.getParcelableArray(Notification.EXTRA_MESSAGES)!=null) {
             try {
@@ -73,15 +78,18 @@ public class MediaListener extends NotificationListenerService {
                 }
             }catch(Exception ignoredException){}
         }
-        // Never remove a message from Android unless its readable contents are available.
-        if(body.isEmpty() || sender.isEmpty()) return;
-        // Show before removing: never silently lose notifications if the island is off.
-        boolean shown=IslandService.showMessage(appLabel(pkg),sender,body);
-        if(shown){
-            try { cancelNotification(sbn.getKey()); }
-            catch(Exception ignoredException) { }
-        }
+        if (body.isEmpty()) return;
+        String label = appLabel(pkg);
+        String key = sbn.getKey();
+        service.showMessage(label, sender.isEmpty() ? label : sender, body, n.contentIntent, () -> {
+            if (!connected) return;
+            try { cancelNotification(key); }
+            catch (RuntimeException ignored) { }
+        });
     }
 
-    @Override public void onListenerDisconnected() { IslandService.ping(); }
+    @Override public void onListenerDisconnected() {
+        connected = false;
+        if (IslandService.current != null) IslandService.current.listenerChanged(false);
+    }
 }
