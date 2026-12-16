@@ -14,6 +14,9 @@ final class IslandCard {
     String title = "", subtitle = "", source = "";
     Bitmap cover;
     boolean playing, canSeek;
+    int controls = 7;
+
+    boolean hasControl(int button) { return (controls & (1 << (button-1))) != 0; }
     long position, updated, duration;
     float speed = 1, scrub = -1;
     int level;

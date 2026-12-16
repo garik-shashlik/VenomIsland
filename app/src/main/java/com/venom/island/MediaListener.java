@@ -5,12 +5,30 @@ import android.content.pm.ApplicationInfo;
 import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
+import java.util.ArrayList;
+import java.util.List;
 
 /** GhoulIsland notification preview: messages and visible TikTok activity. */
 public class MediaListener extends NotificationListenerService {
     static boolean connected;
+    private static MediaListener instance;
+
+    static List<MusicNotice> currentPlayers() {
+        List<MusicNotice> players = new ArrayList<>();
+        if (instance == null || !connected) return players;
+        try {
+            StatusBarNotification[] all = instance.getActiveNotifications();
+            if (all != null) for (StatusBarNotification item : all) {
+                if (item == null || instance.getPackageName().equals(item.getPackageName())) continue;
+                MusicNotice notice = MusicNotice.read(item);
+                if (notice != null) players.add(notice);
+            }
+        } catch (RuntimeException disconnected) { }
+        return players;
+    }
 
     @Override public void onListenerConnected() {
+        instance = this;
         connected = true;
         if (IslandService.current != null) IslandService.current.listenerChanged(true);
     }
@@ -36,6 +54,11 @@ public class MediaListener extends NotificationListenerService {
         if (service == null || sbn == null || sbn.getPackageName().equals(getPackageName())) return;
         Notification n = sbn.getNotification();
         if (n == null || n.extras == null) return;
+
+        // Ongoing media arrives here before the ordinary message filters.
+        MusicNotice notice = MusicNotice.read(sbn);
+        service.mediaNotice(sbn.getKey(),notice);
+        if (notice != null) return;
 
         int ignoredFlags = Notification.FLAG_ONGOING_EVENT |
                 Notification.FLAG_NO_CLEAR | Notification.FLAG_GROUP_SUMMARY;
@@ -88,7 +111,19 @@ public class MediaListener extends NotificationListenerService {
         });
     }
 
+    @Override public void onNotificationRemoved(StatusBarNotification sbn) {
+        if (IslandService.current != null && sbn != null)
+            IslandService.current.mediaNotice(sbn.getKey(),null);
+    }
+
+    @Override public void onDestroy() {
+        if (instance == this) onListenerDisconnected();
+        super.onDestroy();
+    }
+
     @Override public void onListenerDisconnected() {
+        if (instance != this) return;
+        instance = null;
         connected = false;
         if (IslandService.current != null) IslandService.current.listenerChanged(false);
     }

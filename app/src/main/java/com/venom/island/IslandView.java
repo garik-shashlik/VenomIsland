@@ -362,10 +362,13 @@ final class IslandView extends View {
             cachedDuration=data.duration/1000;
             totalText=data.duration>0 ? clock(cachedDuration) : "LIVE";
         }
-        text(c,timeText,20,107,52,11.5f,STRONG,SOFT,Paint.Align.LEFT);
-        text(c,totalText,W-20,107,52,11.5f,STRONG,SOFT,Paint.Align.RIGHT);
+        if (data.duration > 0 || data.updated > 0) {
+            text(c,timeText,20,107,52,11.5f,STRONG,SOFT,Paint.Align.LEFT);
+            text(c,totalText,W-20,107,52,11.5f,STRONG,SOFT,Paint.Align.RIGHT);
+        }
         for (int i = 1; i <= 3; i++) {
-            c.save();
+            if (data.hasControl(i)) c.save();
+            else c.saveLayerAlpha(0,0,W,H,65);
             c.translate(CX+(i-2)*GAP,BUTTON_Y);
             if (pressedButton == i) c.scale(.88f,.88f);
             if (i == 2) {

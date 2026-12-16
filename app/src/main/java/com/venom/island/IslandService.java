@@ -58,7 +58,7 @@ public final class IslandService extends Service {
         filter.addAction(Intent.ACTION_USER_PRESENT);
         registerReceiver(events,filter);
         registered = true;
-        music.refresh();
+        music.rescan();
         ui.post(checkGames);
     }
 
@@ -82,11 +82,24 @@ public final class IslandService extends Service {
     }
 
     void listenerChanged(boolean connected) {
-        if (connected) music.refresh();
+        if (connected) music.rescan();
         else {
             music.disconnect();
             if (island.card.kind == MESSAGE) reset();
         }
+    }
+
+    void mediaNotice(String key, MusicNotice notice) {
+        music.notification(key,notice);
+    }
+
+    String findPlayer() {
+        music.rescan();
+        if (track == null) return MediaListener.connected
+                ? "Плеер не найден. Включи трек и проверь уведомление плеера в шторке."
+                : "Ожидаю подключения к уведомлениям. Проверь доступ и повтори поиск.";
+        if (available() && island.card.kind == MUSIC) openFor(5000);
+        return track.source + " · " + track.title;
     }
 
     private void musicChanged(IslandCard song, boolean started) {
@@ -95,7 +108,13 @@ public final class IslandService extends Service {
         if (island.card.kind == MESSAGE || island.card.kind == CHARGE) return;
         if (!island.expanded && island.progress > 0) return;
         island.display(track == null ? idle : track);
-        if (started && !island.expanded && !touching && available()) openFor(3900);
+        if (started && !island.expanded && !touching) {
+            // The first player can arrive before WindowManager attaches both views.
+            island.postOnAnimation(() -> {
+                if (current == this && track != null && track.playing && island.card == track
+                        && !island.expanded && !touching && available()) openFor(3900);
+            });
+        }
     }
 
     void showMessage(String app, String sender, String text, PendingIntent target, Runnable dismiss) {
@@ -185,6 +204,7 @@ public final class IslandService extends Service {
                     control = 0;
                     if (open && initial > .94f && pressed.kind == MUSIC) {
                         control = button(x,y);
+                        if (control != 0 && !pressed.hasControl(control)) control = -1;
                         island.press(control);
                         seeking = pressed.canSeek && pressed.duration > 0 && Math.abs(y-TRACK_Y) < 10
                                 && x >= TRACK_LEFT-6 && x <= TRACK_RIGHT+6;
@@ -220,7 +240,7 @@ public final class IslandService extends Service {
                         expand(end);
                     } else if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
                         feedback();
-                        if (control != 0 && control == button(x,y)) music.transport(control);
+                        if (control > 0 && control == button(x,y)) music.transport(control);
                         else if (control == 0) v.performClick();
                     }
                     if (island.expanded && (island.card.kind == MESSAGE || island.card.kind == CHARGE))

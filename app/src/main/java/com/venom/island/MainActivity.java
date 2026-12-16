@@ -19,7 +19,7 @@ public final class MainActivity extends Activity {
     private static final Typeface MEDIUM = Typeface.create("sans-serif-medium",Typeface.NORMAL);
     private SharedPreferences prefs;
     private LinearLayout root;
-    private TextView status, power, test, overlay, listener, camera, games;
+    private TextView status, power, test, overlay, listener, camera, games, findPlayer;
     private final TextView[] tabs = new TextView[4];
     private SeekBar height, size;
     private PreviewStage preview;
@@ -162,6 +162,10 @@ public final class MainActivity extends Activity {
         root.addView(actions,full(14));
         note("Коснись капсулы или потяни её вниз. Свайп вверх свернёт карточку.");
 
+        findPlayer = action("Найти плеер",this::findMusic);
+        findPlayer.setTextColor(PINK);
+        root.addView(findPlayer,full(10));
+
         LinearLayout shape = section("Положение и размер");
         height = slider(shape,"Высота","height_dp",-120,120,0,v -> {});
         divider(shape);
@@ -196,7 +200,7 @@ public final class MainActivity extends Activity {
         divider(access);
         games = permission(access,"Скрывать в играх",() -> open(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
         note("Для запуска достаточно разрешить показ поверх приложений. Остальные доступы включай по желанию.");
-        TextView version = label("GHOUL ISLAND   /   4.0",10,0xff908592);
+        TextView version = label("GHOUL ISLAND   /   4.1",10,0xff908592);
         version.setLetterSpacing(.15f);
         version.setGravity(Gravity.CENTER);
         root.addView(version,full(26));
@@ -291,6 +295,7 @@ public final class MainActivity extends Activity {
         power.setText(active?"Остановить":allowed?"Запустить остров":"Разрешить поверх приложений");
         ripple(power,active?PANEL:RED,active?EDGE:0,16);
         test.setVisibility(active?View.VISIBLE:View.GONE);
+        findPlayer.setVisibility(active?View.VISIBLE:View.GONE);
         status.setText(active?"Активен":"Выключен");
         status.setTextColor(active?0xff9aebc4:MUTED);
         status.setBackground(box(active?0xff142e26:PANEL,0,20));
@@ -304,6 +309,21 @@ public final class MainActivity extends Activity {
         int mode = getSystemService(AppOpsManager.class).checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
                     android.os.Process.myUid(),getPackageName());
         mark(games,mode == AppOpsManager.MODE_ALLOWED);
+    }
+
+    private void findMusic() {
+        IslandService service = IslandService.current;
+        if (service == null) { refresh(); return; }
+        ComponentName component = new ComponentName(this,MediaListener.class);
+        if (!MediaListener.connected) {
+            if (Build.VERSION.SDK_INT < 27 || !getSystemService(NotificationManager.class)
+                    .isNotificationListenerAccessGranted(component)) {
+                open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+                return;
+            }
+            try { MediaListener.requestRebind(component); } catch (SecurityException ignored) { }
+        }
+        Toast.makeText(this,service.findPlayer(),Toast.LENGTH_LONG).show();
     }
 
     private void open(Intent intent) {
