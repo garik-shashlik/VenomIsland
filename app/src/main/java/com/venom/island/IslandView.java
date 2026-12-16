@@ -52,8 +52,6 @@ final class IslandView extends View {
     boolean expanded;
     IslandCard card = new IslandCard(IDLE);
     Runnable geometryChanged, closed;
-    interface DrawListener { void onDrawn(IslandCard card); }
-    DrawListener onDrawn;
 
     IslandView(Context context, boolean preview) {
         super(context);
@@ -214,7 +212,6 @@ final class IslandView extends View {
         c.drawRoundRect(x+.5f,.5f,x+w-.5f,h-.5f,r-.5f,r-.5f,paint);
         c.restore();
 
-        if (onDrawn != null && expanded && visibility * blend > .86f) onDrawn.onDrawn(card);
         if (running && isShown() && card.kind == MUSIC && card.playing) {
             // A stable clock drives the equalizer even after weeks of device uptime.
             postInvalidateDelayed(ValueAnimator.areAnimatorsEnabled() ? 33 : 500);

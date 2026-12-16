@@ -103,17 +103,28 @@ public class MediaListener extends NotificationListenerService {
         }
         if (body.isEmpty()) return;
         String label = appLabel(pkg);
-        String key = sbn.getKey();
-        service.showMessage(label, sender.isEmpty() ? label : sender, body, n.contentIntent, () -> {
-            if (!connected) return;
-            try { cancelNotification(key); }
-            catch (RuntimeException ignored) { }
-        });
+        service.showMessage(label, sender.isEmpty() ? label : sender, body, new NotificationTap(sbn));
+    }
+
+    static void dismissOpened(NotificationTap action) {
+        MediaListener listener = instance;
+        if (listener == null || !connected || !action.autoCancel) return;
+        try {
+            // A conversation can reuse its key for a new message while the finger is down.
+            StatusBarNotification[] matches = listener.getActiveNotifications(new String[]{action.key});
+            if (matches != null && matches.length == 1 && action.canCancel(matches[0]))
+                listener.cancelNotification(action.key);
+        } catch (RuntimeException disconnected) {
+            // Leave Android in charge when notification access is unavailable.
+        }
     }
 
     @Override public void onNotificationRemoved(StatusBarNotification sbn) {
-        if (IslandService.current != null && sbn != null)
-            IslandService.current.mediaNotice(sbn.getKey(),null);
+        IslandService service = IslandService.current;
+        if (service != null && sbn != null) {
+            service.mediaNotice(sbn.getKey(),null);
+            service.notificationRemoved(sbn.getKey(),sbn.getPostTime());
+        }
     }
 
     @Override public void onDestroy() {

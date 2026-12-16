@@ -23,7 +23,6 @@ public final class MainActivity extends Activity {
     private final TextView[] tabs = new TextView[4];
     private SeekBar height, size;
     private PreviewStage preview;
-    private Switch dismiss;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable sync = this::refresh;
     private int dp(float v) { return Math.round(v*getResources().getDisplayMetrics().density); }
@@ -180,15 +179,12 @@ public final class MainActivity extends Activity {
         shape.addView(reset,full(3));
 
         LinearLayout behavior = section("События");
-        Switch messages = option(behavior,"Показывать уведомления","messages");
-        divider(behavior);
-        dismiss = option(behavior,"Убирать из шторки после показа","dismiss");
-        dismiss.setEnabled(messages.isChecked());
+        option(behavior,"Показывать уведомления","messages");
         divider(behavior);
         option(behavior,"Подключение зарядки","charging");
         divider(behavior);
         option(behavior,"Вибрация при касании","haptics");
-        note("Если баннер появляется дважды, отключи всплывающие баннеры в настройках нужного приложения. Сами уведомления оставь включёнными.");
+        note("Нажми на карточку, чтобы открыть сообщение. Смахни вверх или подожди, и уведомление останется в шторке.");
 
         LinearLayout access = section("Доступы Android");
         overlay = permission(access,"Поверх приложений",this::overlaySettings);
@@ -200,7 +196,7 @@ public final class MainActivity extends Activity {
         divider(access);
         games = permission(access,"Скрывать в играх",() -> open(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
         note("Для запуска достаточно разрешить показ поверх приложений. Остальные доступы включай по желанию.");
-        TextView version = label("GHOUL ISLAND   /   4.1",10,0xff908592);
+        TextView version = label("GHOUL ISLAND   /   4.2",10,0xff908592);
         version.setLetterSpacing(.15f);
         version.setGravity(Gravity.CENTER);
         root.addView(version,full(26));
@@ -252,7 +248,7 @@ public final class MainActivity extends Activity {
         return s;
     }
 
-    private Switch option(LinearLayout panel,String title,String key) {
+    private void option(LinearLayout panel,String title,String key) {
         Switch s = new Switch(this);
         s.setText(title);
         s.setTextColor(INK);
@@ -263,12 +259,8 @@ public final class MainActivity extends Activity {
         int[][] states = {{android.R.attr.state_checked},{}};
         s.setThumbTintList(new ColorStateList(states,new int[]{PINK,0xffbbb5bc}));
         s.setTrackTintList(new ColorStateList(states,new int[]{0xff94213b,0xff453d48}));
-        s.setOnCheckedChangeListener((btn,on) -> {
-            prefs.edit().putBoolean(key,on).apply();
-            if (key.equals("messages")) dismiss.setEnabled(on);
-        });
+        s.setOnCheckedChangeListener((btn,on) -> prefs.edit().putBoolean(key,on).apply());
         panel.addView(s,full(0));
-        return s;
     }
 
     private TextView permission(LinearLayout panel,String title,Runnable open) {

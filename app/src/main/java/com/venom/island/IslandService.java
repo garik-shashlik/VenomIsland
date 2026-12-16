@@ -24,8 +24,7 @@ public final class IslandService extends Service {
     private IslandView island;
     private MusicSource music;
     private IslandCard track;
-    private PendingIntent messageTarget;
-    private Runnable dismissSystemCopy;
+    private NotificationTap messageTarget;
     private boolean hidden, touching, initialized, plugged, registered;
     private int level;
     private final Runnable collapse = () -> expand(false);
@@ -47,7 +46,6 @@ public final class IslandService extends Service {
         overlay = new FloatingIsland(this,prefs);
         island = overlay.view;
         island.closed = this::restoreBase;
-        island.onDrawn = this::drawn;
         overlay.input.setOnClickListener(v -> tap());
         overlay.input.setOnTouchListener(new Gestures());
         if (!overlay.attach()) { stopSelf(); return; }
@@ -117,28 +115,22 @@ public final class IslandService extends Service {
         }
     }
 
-    void showMessage(String app, String sender, String text, PendingIntent target, Runnable dismiss) {
+    void showMessage(String app, String sender, String text, NotificationTap target) {
         if (!available() || touching || !prefs.getBoolean("messages",true)) return;
         messageTarget = target;
-        dismissSystemCopy = dismiss;
         island.display(IslandCard.message(app,sender,text));
         openFor(5600);
     }
 
-    private void drawn(IslandCard card) {
-        if (card.kind != MESSAGE || dismissSystemCopy == null) return;
-        Runnable remove = dismissSystemCopy;
-        dismissSystemCopy = null;
-        // Wait until the readable preview has been drawn. Never drop a superseded preview.
-        island.postOnAnimation(() -> {
-            if (current == this && island.card == card && island.expanded && available()
-                    && prefs.getBoolean("dismiss",true)) remove.run();
-        });
+    void notificationRemoved(String key, long posted) {
+        if (messageTarget == null || !messageTarget.key.equals(key)
+                || messageTarget.posted != posted) return;
+        messageTarget = null;
+        if (island.card.kind == MESSAGE) expand(false);
     }
 
     private void restoreBase() {
         messageTarget = null;
-        dismissSystemCopy = null;
         island.display(track == null ? idle : track);
     }
 
@@ -146,7 +138,6 @@ public final class IslandService extends Service {
         ui.removeCallbacks(collapse);
         touching = false;
         messageTarget = null;
-        dismissSystemCopy = null;
         if (track != null) track.scrub = -1;
         island.reset(track == null ? idle : track);
     }
@@ -167,13 +158,23 @@ public final class IslandService extends Service {
     }
 
     private void tap() {
-        if (island.expanded && island.card.kind == MESSAGE && messageTarget != null && available()) {
-            try { messageTarget.send(); }
-            catch (PendingIntent.CanceledException e) {
-                Toast.makeText(this,"Уведомление уже закрыто",Toast.LENGTH_SHORT).show();
+        if (island.card.kind != MESSAGE) {
+            expand(!island.expanded);
+            return;
+        }
+        // Consume once, even if a second tap arrives during the closing animation.
+        NotificationTap action = messageTarget;
+        messageTarget = null;
+        if (island.expanded && action != null && available()) {
+            NotificationTap.Result result = action.open(this);
+            if (result == NotificationTap.Result.ORIGINAL) {
+                MediaListener.dismissOpened(action);
+            } else if (result == NotificationTap.Result.FAILED) {
+                Toast.makeText(this,"Не удалось открыть приложение. Проверь шторку уведомлений.",
+                        Toast.LENGTH_SHORT).show();
             }
         }
-        expand(!island.expanded);
+        expand(false);
     }
 
     private void feedback() {
@@ -226,7 +227,9 @@ public final class IslandService extends Service {
                     if (!touching) return true;
                     touching = false;
                     island.press(0);
-                    if (event.getActionMasked() == MotionEvent.ACTION_CANCEL || pressed != island.card) {
+                    if (pressed.kind == MESSAGE && messageTarget == null) {
+                        expand(false);
+                    } else if (event.getActionMasked() == MotionEvent.ACTION_CANCEL || pressed != island.card) {
                         pressed.scrub = -1;
                         expand(open);
                     } else if (seeking) {
