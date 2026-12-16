@@ -37,9 +37,9 @@ public class MediaListener extends NotificationListenerService {
         Notification n = sbn.getNotification();
         if (n == null || n.extras == null) return;
 
-        int ignored = Notification.FLAG_ONGOING_EVENT |
+        int ignoredFlags = Notification.FLAG_ONGOING_EVENT |
                 Notification.FLAG_NO_CLEAR | Notification.FLAG_GROUP_SUMMARY;
-        if ((n.flags & ignored) != 0 || !sbn.isClearable()) return;
+        if ((n.flags & ignoredFlags) != 0 || !sbn.isClearable()) return;
 
         String category = n.category;
         String pkg = sbn.getPackageName();

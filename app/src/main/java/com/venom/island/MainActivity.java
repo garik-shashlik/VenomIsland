@@ -269,7 +269,7 @@ public final class MainActivity extends Activity {
 
     private TextView permission(LinearLayout panel,String title,Runnable open) {
         LinearLayout l = line();
-        l.setMinHeight(dp(54));
+        l.setMinimumHeight(dp(54));
         l.setOnClickListener(v -> open.run());
         ripple(l,PANEL,0,9);
         l.addView(label(title,14,INK),flex());
